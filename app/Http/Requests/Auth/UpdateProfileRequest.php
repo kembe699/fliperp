@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Rules\UniqueUserEmailInCompany;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 class UpdateProfileRequest extends FormRequest
@@ -17,7 +17,7 @@ class UpdateProfileRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'email' => ['sometimes', 'required', 'email', Rule::unique('users', 'email')->ignore($this->user()->id)],
+            'email' => ['sometimes', 'required', 'email', new UniqueUserEmailInCompany($this->user()->company_id, $this->user()->id)],
             'phone' => ['nullable', 'string', 'max:32'],
             // Not `current_password` (Laravel's built-in rule) — that resolves against
             // the default auth guard, which this Sanctum API doesn't map in

@@ -39,7 +39,7 @@ class StorePlatformClientRequest extends FormRequest
             'branch_phone' => ['nullable', 'string', 'max:32'],
             'billing_phone' => ['nullable', 'string', 'max:32'],
             'admin_name' => ['required', 'string', 'max:255'],
-            'admin_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
+            'admin_email' => ['required', 'email', 'max:255'], // first user of a new company: per-company uniqueness can't clash
             'enabled_modules' => ['sometimes', 'array'],
             'enabled_modules.*' => ['string', Rule::in(Modules::keys())],
         ];

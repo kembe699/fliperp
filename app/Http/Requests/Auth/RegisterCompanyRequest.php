@@ -20,7 +20,7 @@ class RegisterCompanyRequest extends FormRequest
             'timezone' => ['nullable', 'string', 'max:64'],
             'branch_name' => ['nullable', 'string', 'max:255'],
             'admin_name' => ['required', 'string', 'max:255'],
-            'admin_email' => ['required', 'email', 'unique:users,email'],
+            'admin_email' => ['required', 'email'], // first user of a new company: per-company uniqueness can't clash
             'admin_password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
         ];
     }

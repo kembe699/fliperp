@@ -18,7 +18,7 @@ class EmployeePortalAuthController extends Controller
     {
         $credentials = $request->validated();
 
-        $result = $this->authService->login($credentials['email'], $credentials['password']);
+        $result = $this->authService->login($credentials['email'], $credentials['password'], $credentials['client_code'] ?? null);
 
         return $this->success([
             'token' => $result['token'],
