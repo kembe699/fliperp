@@ -116,6 +116,7 @@ export const navConfig: NavItem[] = [
       // ledgers, trial balance, financial statements, then period close.
       { label: 'Chart of Accounts', path: '/chart-of-accounts', requiredPermission: 'chart-of-accounts.view' },
       { label: 'Exchange Rates', path: '/exchange-rates', requiredPermission: 'exchange-rates.view' },
+      { label: 'FX Revaluation', path: '/fx-revaluation', requiredPermission: 'journal-entries.view' },
       { label: 'Payment Requests', path: '/payment-requests', requiredPermission: 'payment-requests.view' },
       { label: 'Journal Entries', path: '/journal-entries', requiredPermission: 'journal-entries.view' },
       { label: 'Accounts Receivable', path: '/reports/receivables', requiredPermission: 'reports.view' },

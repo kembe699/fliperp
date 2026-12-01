@@ -102,6 +102,7 @@ import { MeProjectDetailPage } from '@/pages/me/MeProjectDetailPage'
 
 import { ChartOfAccountsPage } from '@/pages/accounting/ChartOfAccountsPage'
 import { ExchangeRatesPage } from '@/pages/accounting/ExchangeRatesPage'
+import { FxRevaluationPage } from '@/pages/accounting/FxRevaluationPage'
 import { ReceivablesPage } from '@/pages/accounting/ReceivablesPage'
 import { GrantsListPage } from '@/pages/grants/GrantsListPage'
 import { GrantDetailPage } from '@/pages/grants/GrantDetailPage'
@@ -197,6 +198,7 @@ const IMPLEMENTED_PATHS = new Set([
   '/payment-requests',
   '/accounting-periods',
   '/exchange-rates',
+  '/fx-revaluation',
   '/reports/receivables',
   '/reports/payables',
   '/reports/trial-balance',
@@ -354,6 +356,7 @@ function App() {
 
           <Route path="/chart-of-accounts" element={<ChartOfAccountsPage />} />
           <Route path="/exchange-rates" element={<ExchangeRatesPage />} />
+          <Route path="/fx-revaluation" element={<FxRevaluationPage />} />
           <Route path="/reports/receivables" element={<ReceivablesPage />} />
           <Route path="/reports/payables" element={<PayablesPage />} />
           <Route path="/journal-entries" element={<JournalEntriesListPage />} />

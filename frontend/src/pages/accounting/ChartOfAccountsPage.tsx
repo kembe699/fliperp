@@ -7,6 +7,7 @@ import { createChartOfAccount, deleteChartOfAccount, updateChartOfAccount } from
 import { fetchChartOfAccounts } from '@/api/reports'
 import { getApiErrorInfo } from '@/lib/api-errors'
 import { formatCurrency } from '@/lib/currency'
+import { useAuthStore } from '@/lib/auth-store'
 import { usePermissions } from '@/hooks/use-permissions'
 import { useSystemAccounts } from '@/hooks/use-system-accounts'
 import type { ChartOfAccount, ChartOfAccountType } from '@/types/accounting'
@@ -59,6 +60,9 @@ export function ChartOfAccountsPage() {
   const { byFunction: systemAccounts } = useSystemAccounts()
   const [openingBalance, setOpeningBalance] = useState('')
   const [openingDate, setOpeningDate] = useState('')
+  const [currencyCode, setCurrencyCode] = useState('none')
+  const currencies = useAuthStore((state) => state.currencies)
+  const baseCurrency = useAuthStore((state) => state.company?.currency_code) ?? 'USD'
 
   useEffect(() => {
     if (!formOpen) return
@@ -70,6 +74,7 @@ export function ChartOfAccountsPage() {
     setIsPostable(editing?.is_postable ?? true)
     setOpeningBalance(editing?.opening_balance ? String(editing.opening_balance) : '')
     setOpeningDate(editing?.opening_balance_date?.slice(0, 10) ?? new Date().toISOString().slice(0, 10))
+    setCurrencyCode(editing?.currency_code ?? 'none')
   }, [formOpen, editing])
 
   // The opening balance equity account is the other side of every opening
@@ -80,7 +85,7 @@ export function ChartOfAccountsPage() {
 
   const saveMutation = useMutation({
     mutationFn: () => {
-      const payload = { code, name, type, parent_id: parentId === 'none' ? null : Number(parentId), is_active: isActive, is_postable: isPostable }
+      const payload = { code, name, type, parent_id: parentId === 'none' ? null : Number(parentId), is_active: isActive, is_postable: isPostable, currency_code: currencyCode === 'none' ? null : currencyCode }
       const withOpening = noOpeningBalance ? payload : { ...payload, opening_balance: openingBalance === '' ? 0 : Number(openingBalance), opening_balance_date: openingDate || null }
       return editing ? updateChartOfAccount(editing.id, withOpening) : createChartOfAccount(withOpening)
     },
@@ -107,8 +112,23 @@ export function ChartOfAccountsPage() {
     { key: 'parent_id', header: 'Parent', render: (row) => (row.parent_id ? accounts?.find((a) => a.id === row.parent_id)?.name ?? `#${row.parent_id}` : '—') },
     { key: 'type', header: 'Type', render: (row) => <StatusBadge label={row.type} variant={TYPE_VARIANT[row.type]} /> },
     { key: 'is_postable', header: 'Kind', render: (row) => (row.is_postable === false ? <StatusBadge label="Heading" variant="neutral" /> : 'Posting') },
-    { key: 'opening_balance', header: 'Opening Balance', render: (row) => (row.opening_balance ? formatCurrency(row.opening_balance) : '—') },
-    { key: 'balance', header: 'Balance', render: (row) => formatCurrency(row.balance ?? 0) },
+    { key: 'currency_code', header: 'Currency', render: (row) => row.currency_code ?? 'Any' },
+    { key: 'opening_balance', header: 'Opening Balance', render: (row) => (row.opening_balance ? formatCurrency(row.opening_balance, row.currency_code) : '—') },
+    {
+      key: 'balance',
+      header: 'Balance',
+      // An account held in a foreign currency shows its real balance in that
+      // currency, with the base-currency value the reports use beneath it.
+      render: (row) =>
+        row.currency_code && row.currency_code !== baseCurrency ? (
+          <div className="leading-tight">
+            <div>{formatCurrency(row.currency_balance ?? 0, row.currency_code)}</div>
+            <div className="text-xs text-muted-foreground">{formatCurrency(row.balance ?? 0)}</div>
+          </div>
+        ) : (
+          formatCurrency(row.balance ?? 0)
+        ),
+    },
     { key: 'is_active', header: 'Status', render: (row) => <StatusBadge label={row.is_active ? 'Active' : 'Inactive'} variant={row.is_active ? 'success' : 'neutral'} /> },
   ]
 
@@ -218,10 +238,29 @@ export function ChartOfAccountsPage() {
                 </Select>
               </div>
             </div>
+            <div className="space-y-1.5">
+              <Label>Currency</Label>
+              <Select value={currencyCode} onValueChange={setCurrencyCode}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Any currency</SelectItem>
+                  {currencies.map((c) => (
+                    <SelectItem key={c.code} value={c.code}>
+                      {c.code} — {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                For a bank account held in one currency: only entries in that currency can be posted to it, and its balance is shown in that currency.
+              </p>
+            </div>
             {!noOpeningBalance && (
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Opening Balance</Label>
+                  <Label>Opening Balance{currencyCode !== 'none' ? ` (${currencyCode})` : ''}</Label>
                   <Input type="number" step="0.01" value={openingBalance} onChange={(event) => setOpeningBalance(event.target.value)} placeholder="0.00" />
                 </div>
                 <div className="space-y-1.5">
@@ -229,7 +268,8 @@ export function ChartOfAccountsPage() {
                   <Input type="date" value={openingDate} onChange={(event) => setOpeningDate(event.target.value)} />
                 </div>
                 <p className="col-span-2 text-xs text-muted-foreground">
-                  Posted to the general ledger against {openingEquity ? `${openingEquity.code} ${openingEquity.name}` : 'the opening balance equity account'}.
+                  Posted to the general ledger against {openingEquity ? `${openingEquity.code} ${openingEquity.name}` : 'the opening balance equity account'}
+                  {currencyCode !== 'none' && currencyCode !== baseCurrency ? `, converted at the ${currencyCode} exchange rate on that date` : ''}.
                 </p>
               </div>
             )}

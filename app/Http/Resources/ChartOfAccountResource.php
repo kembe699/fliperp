@@ -15,6 +15,8 @@ class ChartOfAccountResource extends JsonResource
             'code' => $this->code,
             'name' => $this->name,
             'type' => $this->type,
+            // The one currency the account is held in (e.g. an SSP bank account); null = any.
+            'currency_code' => $this->currency_code,
             'parent_id' => $this->parent_id,
             'is_active' => $this->is_active,
             // false for a heading: it groups other accounts and takes no postings.
@@ -24,6 +26,8 @@ class ChartOfAccountResource extends JsonResource
             'opening_balance_entry_id' => $this->opening_balance_entry_id,
             // The ledger balance in the account's own direction (ChartOfAccountService::attachBalances).
             'balance' => $this->when($this->resource->getAttribute('balance') !== null, fn () => (float) $this->resource->getAttribute('balance')),
+            // For an account held in a currency: its balance in that currency, same direction as balance.
+            'currency_balance' => $this->when($this->resource->getAttribute('currency_balance') !== null, fn () => (float) $this->resource->getAttribute('currency_balance')),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
