@@ -71,12 +71,21 @@ class ChartOfAccountService
             ->whereIn('journal_entries.status', JournalEntry::LEDGER_STATUSES)
             ->whereIn('journal_entry_lines.account_id', $ids)
             ->groupBy('journal_entry_lines.account_id')
-            ->selectRaw('journal_entry_lines.account_id, COALESCE(SUM(journal_entry_lines.debit), 0) AS d, COALESCE(SUM(journal_entry_lines.credit), 0) AS c')
+            ->selectRaw('journal_entry_lines.account_id, COALESCE(SUM(journal_entry_lines.debit), 0) AS d, COALESCE(SUM(journal_entry_lines.credit), 0) AS c, COALESCE(SUM(journal_entry_lines.transaction_debit), 0) AS td, COALESCE(SUM(journal_entry_lines.transaction_credit), 0) AS tc')
             ->get()->keyBy('account_id');
         foreach ($accounts as $account) {
             $row = $totals->get($account->id);
+            $sign = in_array($account->type, ChartOfAccount::DEBIT_NORMAL_TYPES, true) ? 1 : -1;
             $net = $row ? (float) $row->d - (float) $row->c : 0.0;
-            $account->setAttribute('balance', round(in_array($account->type, ChartOfAccount::DEBIT_NORMAL_TYPES, true) ? $net : -$net, 2));
+            $account->setAttribute('balance', round($sign * $net, 2));
+            // An account held in a currency only ever takes entries in that
+            // currency (JournalEntryService), plus revaluation lines that have
+            // no transaction amount, so its transaction amounts sum to its
+            // balance in that currency.
+            if ($account->currency_code) {
+                $foreign = $row ? (float) $row->td - (float) $row->tc : 0.0;
+                $account->setAttribute('currency_balance', round($sign * $foreign, 2));
+            }
         }
     }
 
@@ -116,9 +125,12 @@ class ChartOfAccountService
 
     public function create(array $data): ChartOfAccount
     {
+        $data = $this->normaliseCurrency($data);
+
         return DB::transaction(function () use ($data) {
             $opening = $this->pullOpening($data);
             $account = ChartOfAccount::create($data);
+            $this->assertCurrencyAllowed($account);
             if ($opening) {
                 $this->syncOpeningBalance($account, ...$opening);
             }
@@ -135,9 +147,16 @@ class ChartOfAccountService
             ]);
         }
 
-        return DB::transaction(function () use ($account, $data) {
+        $data = $this->normaliseCurrency($data);
+        $currencyChanged = array_key_exists('currency_code', $data) && $data['currency_code'] !== $account->currency_code;
+
+        return DB::transaction(function () use ($account, $data, $currencyChanged) {
             $opening = $this->pullOpening($data);
             $account->update($data);
+            if ($currencyChanged) {
+                $this->assertCurrencyAllowed($account);
+                $this->assertNoPostingsInOtherCurrencies($account);
+            }
             if ($opening) {
                 $this->syncOpeningBalance($account, ...$opening);
             }
@@ -201,6 +220,9 @@ class ChartOfAccountService
                 'description' => "Opening balance — {$account->code} {$account->name}",
                 'source_module' => 'opening_balance',
                 'source_id' => $account->id,
+                // An account held in a currency gets its opening balance in
+                // that currency, converted at the rate in force on $date.
+                'currency_code' => $account->currency_code,
                 'lines' => [
                     ['account_id' => $account->id, 'debit' => $accountDebit ? $value : 0, 'credit' => $accountDebit ? 0 : $value, 'description' => 'Opening balance'],
                     ['account_id' => $equity->id, 'debit' => $accountDebit ? 0 : $value, 'credit' => $accountDebit ? $value : 0, 'description' => "Opening balance — {$account->code} {$account->name}"],
@@ -230,6 +252,60 @@ class ChartOfAccountService
         }
 
         $account->delete();
+    }
+
+    protected function normaliseCurrency(array $data): array
+    {
+        if (array_key_exists('currency_code', $data)) {
+            $data['currency_code'] = $data['currency_code'] ? strtoupper($data['currency_code']) : null;
+        }
+
+        return $data;
+    }
+
+    /**
+     * System accounts take automatic postings in whatever currency a document
+     * is in (a customer paying in SSP into the cash account), so they can't
+     * be tied to one currency.
+     */
+    protected function assertCurrencyAllowed(ChartOfAccount $account): void
+    {
+        if (! $account->currency_code) {
+            return;
+        }
+
+        $systemAccounts = app(SystemAccountService::class);
+        foreach (SystemAccountService::FUNCTIONS as $function => $definition) {
+            if ($systemAccounts->find($account->company_id, $function)?->id === $account->id) {
+                throw ValidationException::withMessages([
+                    'currency_code' => ["This account is the system account for \"{$definition['label']}\", which takes postings in any currency, so it can't be held in one currency. Use a separate bank account."],
+                ]);
+            }
+        }
+    }
+
+    /** An account can only be set to a currency when everything already on it is in that currency. */
+    protected function assertNoPostingsInOtherCurrencies(ChartOfAccount $account): void
+    {
+        if (! $account->currency_code) {
+            return;
+        }
+
+        $base = app(ExchangeRateService::class)->baseCurrency($account->company_id);
+        $others = JournalEntryLine::query()
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_entry_lines.journal_entry_id')
+            ->where('journal_entry_lines.account_id', $account->id)
+            ->whereRaw('UPPER(COALESCE(journal_entries.currency_code, ?)) <> ?', [$base, $account->currency_code])
+            // Lines with no transaction amount (revaluations, realised FX) exist only in base.
+            ->where(fn ($q) => $q->where('journal_entry_lines.transaction_debit', '<>', 0)->orWhere('journal_entry_lines.transaction_credit', '<>', 0))
+            ->selectRaw('DISTINCT UPPER(COALESCE(journal_entries.currency_code, ?)) AS code', [$base])
+            ->pluck('code');
+
+        if ($others->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'currency_code' => ["This account already has entries in {$others->join(', ')}, so it can't be set to {$account->currency_code}. Use a new account for {$account->currency_code}."],
+            ]);
+        }
     }
 
     /** The label of a system account function set to this account, if any. */

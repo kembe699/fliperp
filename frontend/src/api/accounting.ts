@@ -1,6 +1,6 @@
 import { api } from '@/lib/api'
 import type { ApiResponse, PaginatedResponse } from '@/types/api'
-import type { AccountingPeriod, AccountingPeriodStatus, ChartOfAccount, ChartOfAccountType, JournalEntry, JournalEntryStatus, SystemAccount, SystemAccountFunction } from '@/types/accounting'
+import type { AccountingPeriod, AccountingPeriodStatus, ChartOfAccount, ChartOfAccountType, FxRevaluationPreview, JournalEntry, JournalEntryStatus, SystemAccount, SystemAccountFunction } from '@/types/accounting'
 import type { Coding } from '@/types/grants'
 
 // Chart of Accounts
@@ -13,6 +13,7 @@ export interface ChartOfAccountInput {
   parent_id?: number | null
   is_active?: boolean
   is_postable?: boolean
+  currency_code?: string | null
 }
 
 // System accounts: which account each automatic posting uses.
@@ -105,3 +106,14 @@ export async function closeAccountingPeriod(id: number): Promise<AccountingPerio
 }
 
 export type { AccountingPeriodStatus }
+
+// Month-end revaluation of accounts held in a foreign currency.
+export async function fetchFxRevaluationPreview(date: string): Promise<FxRevaluationPreview> {
+  const { data } = await api.get<ApiResponse<FxRevaluationPreview>>('/fx-revaluation/preview', { params: { date } })
+  return data.data
+}
+
+export async function postFxRevaluation(date: string): Promise<JournalEntry> {
+  const { data } = await api.post<ApiResponse<JournalEntry>>('/fx-revaluation', { date })
+  return data.data
+}

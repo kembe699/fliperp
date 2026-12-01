@@ -12,6 +12,14 @@ class UpdateChartOfAccountRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('currency_code'))) {
+            $code = strtoupper(trim($this->input('currency_code')));
+            $this->merge(['currency_code' => $code === '' ? null : $code]);
+        }
+    }
+
     public function rules(): array
     {
         $account = $this->route('chart_of_account');
@@ -27,6 +35,8 @@ class UpdateChartOfAccountRequest extends FormRequest
                 'nullable',
                 Rule::exists('chart_of_accounts', 'id')->where('company_id', $this->user()->company_id),
             ],
+            // An account held in one currency only (a foreign-currency bank account).
+            'currency_code' => ['sometimes', 'nullable', 'string', 'size:3', Rule::exists('currencies', 'code')],
             'is_active' => ['nullable', 'boolean'],
             'is_postable' => ['nullable', 'boolean'],
             // Posted to the ledger against 3900 Opening Balance Equity (ChartOfAccountService).

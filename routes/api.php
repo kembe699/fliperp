@@ -221,6 +221,10 @@ Route::prefix('v1')->group(function () {
         Route::get('exchange-rates/currencies', [ExchangeRateController::class, 'currencies']);
         Route::apiResource('exchange-rates', ExchangeRateController::class);
 
+        // Month-end revaluation of foreign-currency accounts.
+        Route::get('fx-revaluation/preview', [\App\Http\Controllers\Api\FxRevaluationController::class, 'preview']);
+        Route::post('fx-revaluation', [\App\Http\Controllers\Api\FxRevaluationController::class, 'store']);
+
         Route::apiResource('journal-entries', JournalEntryController::class);
         Route::post('journal-entries/{journal_entry}/post', [JournalEntryController::class, 'post']);
         Route::post('journal-entries/{journal_entry}/reverse', [JournalEntryController::class, 'reverse']);

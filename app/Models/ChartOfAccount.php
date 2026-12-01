@@ -18,6 +18,7 @@ class ChartOfAccount extends TenantModel
         'code',
         'name',
         'type',
+        'currency_code',
         'parent_id',
         'is_active',
         'is_postable',

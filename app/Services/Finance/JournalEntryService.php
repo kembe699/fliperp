@@ -54,6 +54,7 @@ class JournalEntryService
             : [$data['currency_code'] ?? null, 1.0];
         if ($companyId) {
             $this->dimensionService->validate($companyId, $data['lines'], Carbon::parse($data['entry_date'])->toDateString());
+            $this->assertAccountCurrencies($companyId, $data['lines'], $currency);
         }
         $lines = $this->normalizeLines($data['lines'], $rate);
 
@@ -111,6 +112,20 @@ class JournalEntryService
                 'description' => $line->description,
                 'department_id' => $line->department_id,
             ] + $line->only(DimensionService::KEYS))->all(), $rate) : null);
+
+        if (isset($data['lines']) || $currencyTouched) {
+            $this->assertAccountCurrencies(
+                $entry->company_id,
+                $data['lines'] ?? $entry->lines->map(fn ($line) => [
+                    'account_id' => $line->account_id,
+                    'debit' => (float) $line->transaction_debit,
+                    'credit' => (float) $line->transaction_credit,
+                    'base_debit' => (float) $line->debit,
+                    'base_credit' => (float) $line->credit,
+                ])->all(),
+                $currency,
+            );
+        }
 
         if (isset($data['lines']) || isset($data['entry_date'])) {
             $this->dimensionService->validate(
@@ -286,6 +301,37 @@ class JournalEntryService
         }
 
         return $normalized;
+    }
+
+    /**
+     * An account held in one currency (ChartOfAccount::currency_code, e.g. an
+     * SSP bank account) only takes entries in that currency, so its
+     * transaction amounts always add up to its real balance in that currency.
+     * The one exception is a line with no transaction amount, only a base
+     * amount (month-end revaluation, realised FX): it moves the account's base
+     * value without touching the currency balance.
+     */
+    protected function assertAccountCurrencies(int $companyId, array $lines, ?string $entryCurrency): void
+    {
+        $entryCurrency = strtoupper($entryCurrency ?: $this->exchangeRateService->baseCurrency($companyId));
+        $ids = collect($lines)
+            ->reject(fn ($line) => round((float) ($line['debit'] ?? 0), 2) == 0.0 && round((float) ($line['credit'] ?? 0), 2) == 0.0
+                && (array_key_exists('base_debit', $line) || array_key_exists('base_credit', $line)))
+            ->pluck('account_id')->filter()->unique()->all();
+        if (! $ids) {
+            return;
+        }
+
+        $wrong = \App\Models\ChartOfAccount::withoutGlobalScopes()->whereIn('id', $ids)
+            ->whereNotNull('currency_code')
+            ->whereRaw('UPPER(currency_code) <> ?', [$entryCurrency])
+            ->get(['code', 'name', 'currency_code']);
+
+        if ($wrong->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'lines' => $wrong->map(fn ($account) => "{$account->code} {$account->name} is held in {$account->currency_code}; post it in a {$account->currency_code} entry (this entry is in {$entryCurrency}).")->all(),
+            ]);
+        }
     }
 
     /** Heading accounts group others and take no journal lines, whoever posts. */

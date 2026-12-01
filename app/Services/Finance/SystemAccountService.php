@@ -124,6 +124,9 @@ class SystemAccountService
                 $errors["accounts.{$function}"] = ['Choose an account from this company\'s chart.'];
             } elseif (! $account->is_postable || ! $account->is_active) {
                 $errors["accounts.{$function}"] = ["{$account->code} {$account->name} is ".($account->is_postable ? 'inactive' : 'a heading').'; choose an account that takes postings.'];
+            } elseif ($account->currency_code) {
+                // System accounts take automatic postings in any document currency.
+                $errors["accounts.{$function}"] = ["{$account->code} {$account->name} is held in {$account->currency_code} only; a system account must take postings in any currency."];
             }
         }
         if ($errors) {

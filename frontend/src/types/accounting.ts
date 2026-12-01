@@ -16,6 +16,33 @@ export interface ChartOfAccount {
   opening_balance_date?: string | null
   opening_balance_entry_id?: number | null
   balance?: number
+  /** The one currency the account is held in (e.g. an SSP bank account); null = any. */
+  currency_code?: string | null
+  /** For an account held in a currency: its balance in that currency. */
+  currency_balance?: number
+}
+
+export interface FxRevaluationRow {
+  account_id: number
+  code: string
+  name: string
+  type: ChartOfAccountType
+  currency_code: string
+  currency_balance: number
+  book_value: number
+  rate: number | null
+  rate_date: string | null
+  revalued_value: number | null
+  /** Positive is a gain, negative a loss (base currency). */
+  gain: number | null
+}
+
+export interface FxRevaluationPreview {
+  date: string
+  base_currency: string
+  rows: FxRevaluationRow[]
+  total_gain: number
+  missing_rates: string[]
 }
 
 export type JournalEntryStatus = 'draft' | 'posted' | 'reversed'
