@@ -73,9 +73,10 @@ class EmployeeService
             ]);
         }
 
-        if (User::where('email', $employee->email)->exists()) {
+        if (User::withoutGlobalScopes()->where('company_id', $employee->company_id)
+            ->whereRaw('LOWER(email) = ?', [\Illuminate\Support\Str::lower(trim($employee->email))])->exists()) {
             throw ValidationException::withMessages([
-                'email' => ['A user account with this email already exists.'],
+                'email' => ['A user account with this email already exists in this company.'],
             ]);
         }
 

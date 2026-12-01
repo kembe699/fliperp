@@ -16,6 +16,7 @@ class EmployeePortalLoginRequest extends FormRequest
         return [
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
+            'client_code' => ['nullable', 'string', 'max:32'],
         ];
     }
 }
