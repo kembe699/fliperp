@@ -112,8 +112,8 @@ export function ChartOfAccountsPage() {
     { key: 'parent_id', header: 'Parent', render: (row) => (row.parent_id ? accounts?.find((a) => a.id === row.parent_id)?.name ?? `#${row.parent_id}` : '—') },
     { key: 'type', header: 'Type', render: (row) => <StatusBadge label={row.type} variant={TYPE_VARIANT[row.type]} /> },
     { key: 'is_postable', header: 'Kind', render: (row) => (row.is_postable === false ? <StatusBadge label="Heading" variant="neutral" /> : 'Posting') },
-    { key: 'currency_code', header: 'Currency', render: (row) => row.currency_code ?? 'Any' },
-    { key: 'opening_balance', header: 'Opening Balance', render: (row) => (row.opening_balance ? formatCurrency(row.opening_balance, row.currency_code) : '—') },
+    { key: 'currency_code', header: 'Currency', render: (row) => row.currency_code ?? baseCurrency },
+    { key: 'opening_balance', header: 'Opening Balance', render: (row) => (row.opening_balance ? formatCurrency(row.opening_balance, row.currency_code ?? baseCurrency) : '—') },
     {
       key: 'balance',
       header: 'Balance',
@@ -245,7 +245,7 @@ export function ChartOfAccountsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">Any currency</SelectItem>
+                  <SelectItem value="none">{baseCurrency} — base currency (default)</SelectItem>
                   {currencies.map((c) => (
                     <SelectItem key={c.code} value={c.code}>
                       {c.code} — {c.name}
@@ -254,13 +254,13 @@ export function ChartOfAccountsPage() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                For a bank account held in one currency: only entries in that currency can be posted to it, and its balance is shown in that currency.
+                Left at the default, the account is kept in the base currency ({baseCurrency}): entries in other currencies are converted to {baseCurrency}. Pick a currency for a bank account held in one currency: only entries in that currency can then be posted to it, and its balance is shown in that currency.
               </p>
             </div>
             {!noOpeningBalance && (
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Opening Balance{currencyCode !== 'none' ? ` (${currencyCode})` : ''}</Label>
+                  <Label>Opening Balance ({currencyCode !== 'none' ? currencyCode : baseCurrency})</Label>
                   <Input type="number" step="0.01" value={openingBalance} onChange={(event) => setOpeningBalance(event.target.value)} placeholder="0.00" />
                 </div>
                 <div className="space-y-1.5">
