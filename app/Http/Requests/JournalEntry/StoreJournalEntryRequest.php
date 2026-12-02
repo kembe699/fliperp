@@ -20,8 +20,9 @@ class StoreJournalEntryRequest extends FormRequest
                 'nullable',
                 Rule::exists('branches', 'id')->where('company_id', $this->user()->company_id),
             ],
+            // Optional: left empty, the next JE-0001 style number is assigned.
             'reference_number' => [
-                'required', 'string', 'max:255',
+                'nullable', 'string', 'max:255',
                 Rule::unique('journal_entries', 'reference_number')->where('company_id', $this->user()->company_id),
             ],
             'entry_date' => ['required', 'date'],

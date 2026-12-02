@@ -337,3 +337,17 @@ it('will not delete a SOF or cost centre that transactions are coded to', functi
     $this->deleteJson("/api/v1/grant-deas/{$this->eurSof->deas()->create(['company_id' => $this->company->id, 'code' => 'U', 'name' => 'Unused'])->id}")->assertOk();
     $this->deleteJson("/api/v1/grants/{$this->eurSof->id}")->assertOk();
 });
+
+it('gives a new SOF the next code in sequence when none is typed, and keeps a typed one', function () {
+    $payload = ['donor_id' => $this->donor->id, 'name' => 'Auto', 'currency_code' => 'USD', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31'];
+
+    // SOF-100 and SOF-200 already exist.
+    $this->getJson('/api/v1/grants/next-code')->assertOk()->assertJsonPath('data.code', 'SOF-201');
+    $this->postJson('/api/v1/grants', $payload)->assertCreated()->assertJsonPath('data.code', 'SOF-201');
+    $this->postJson('/api/v1/grants', $payload + ['code' => 'SOF-500'])->assertCreated()->assertJsonPath('data.code', 'SOF-500');
+    $this->postJson('/api/v1/grants', $payload + ['code' => null])->assertCreated()->assertJsonPath('data.code', 'SOF-501');
+
+    // An existing SOF still needs a code when edited.
+    $id = $this->postJson('/api/v1/grants', $payload)->json('data.id');
+    $this->putJson("/api/v1/grants/{$id}", ['code' => ''])->assertStatus(422)->assertJsonValidationErrors('code');
+});

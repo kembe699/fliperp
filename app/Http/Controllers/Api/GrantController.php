@@ -37,6 +37,14 @@ class GrantController extends Controller
         return $this->paginated(GrantResource::collection($grants));
     }
 
+    /** The code a new SOF will get if it is left as suggested. */
+    public function nextCode(Request $request): JsonResponse
+    {
+        $this->authorize('create', Grant::class);
+
+        return $this->success(['code' => $this->grantService->nextCode($request->user()->company_id)]);
+    }
+
     public function store(StoreGrantRequest $request): JsonResponse
     {
         $this->authorize('create', Grant::class);

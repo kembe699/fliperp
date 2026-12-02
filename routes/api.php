@@ -225,6 +225,7 @@ Route::prefix('v1')->group(function () {
         Route::get('fx-revaluation/preview', [\App\Http\Controllers\Api\FxRevaluationController::class, 'preview']);
         Route::post('fx-revaluation', [\App\Http\Controllers\Api\FxRevaluationController::class, 'store']);
 
+        Route::get('journal-entries/next-reference', [JournalEntryController::class, 'nextReference']);
         Route::apiResource('journal-entries', JournalEntryController::class);
         Route::post('journal-entries/{journal_entry}/post', [JournalEntryController::class, 'post']);
         Route::post('journal-entries/{journal_entry}/reverse', [JournalEntryController::class, 'reverse']);
@@ -301,6 +302,7 @@ Route::prefix('v1')->group(function () {
         Route::apiResource('cost-centres', CostCentreController::class);
         // Declared before the resource so 'summary' isn't read as a {grant} id.
         Route::get('grants/summary', [GrantController::class, 'summary']);
+        Route::get('grants/next-code', [GrantController::class, 'nextCode']);
         Route::apiResource('grants', GrantController::class);
         Route::get('grants/{grant}/report', [GrantController::class, 'report'])->middleware('permission:reports.view');
         Route::post('grants/{grant}/deas', [GrantController::class, 'storeDea']);

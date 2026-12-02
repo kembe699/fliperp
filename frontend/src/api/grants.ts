@@ -68,7 +68,8 @@ export async function deleteCostCentre(id: number): Promise<void> {
 
 export interface GrantInput {
   donor_id: number
-  code: string
+  /** On create, null = the next SOF-001 style code is assigned. */
+  code: string | null
   name: string
   currency_code: string
   start_date: string
@@ -91,6 +92,12 @@ export async function fetchGrantSummary(): Promise<GrantSummary[]> {
 export async function fetchGrant(id: number): Promise<Grant> {
   const { data } = await api.get<ApiResponse<Grant>>(`/grants/${id}`)
   return data.data
+}
+
+/** The code a new SOF will get (shown in the form, editable). */
+export async function fetchNextGrantCode(): Promise<string> {
+  const { data } = await api.get<ApiResponse<{ code: string }>>('/grants/next-code')
+  return data.data.code
 }
 
 export async function createGrant(values: GrantInput): Promise<Grant> {

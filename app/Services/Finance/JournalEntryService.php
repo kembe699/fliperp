@@ -43,6 +43,15 @@ class JournalEntryService
             ->paginate($perPage);
     }
 
+    /** The next JE-0001 style number for a hand-made journal entry in this company. */
+    public function nextManualReference(?int $companyId): string
+    {
+        return \App\Support\ReferenceSequence::next(
+            JournalEntry::withoutGlobalScopes()->where('company_id', $companyId),
+            'reference_number', 'JE', 4,
+        );
+    }
+
     public function create(array $data): JournalEntry
     {
         $this->assertBalanced($data['lines']);
@@ -58,10 +67,10 @@ class JournalEntryService
         }
         $lines = $this->normalizeLines($data['lines'], $rate);
 
-        return DB::transaction(function () use ($data, $currency, $rate, $lines) {
+        return DB::transaction(function () use ($data, $currency, $rate, $lines, $companyId) {
             $entry = JournalEntry::create([
                 'branch_id' => $data['branch_id'] ?? null,
-                'reference_number' => $data['reference_number'],
+                'reference_number' => filled($data['reference_number'] ?? null) ? $data['reference_number'] : $this->nextManualReference($companyId),
                 'entry_date' => $data['entry_date'],
                 'description' => $data['description'] ?? null,
                 'source_module' => $data['source_module'] ?? 'manual',

@@ -24,6 +24,14 @@ class JournalEntryController extends Controller
         return $this->paginated(JournalEntryResource::collection($entries));
     }
 
+    /** The number a new hand-made entry will get if its reference is left as suggested. */
+    public function nextReference(Request $request): JsonResponse
+    {
+        $this->authorize('create', JournalEntry::class);
+
+        return $this->success(['reference_number' => $this->journalEntryService->nextManualReference($request->user()->company_id)]);
+    }
+
     public function store(StoreJournalEntryRequest $request): JsonResponse
     {
         $this->authorize('create', JournalEntry::class);

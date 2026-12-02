@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { createGrant, fetchDonors, updateGrant } from '@/api/grants'
+import { createGrant, fetchDonors, fetchNextGrantCode, updateGrant } from '@/api/grants'
 import { getApiErrorInfo } from '@/lib/api-errors'
 import { useAuthStore } from '@/lib/auth-store'
 import type { Grant, GrantStatus } from '@/types/grants'
@@ -29,6 +29,8 @@ export function GrantFormDialog({ open, onOpenChange, grant, onSaved }: Props) {
 
   const [donorId, setDonorId] = useState('')
   const [code, setCode] = useState('')
+  // New SOF: the next code in sequence is filled in; the user can overwrite it.
+  const { data: suggestedCode } = useQuery({ queryKey: ['grants', 'next-code'], queryFn: fetchNextGrantCode, enabled: open && !grant, staleTime: 0 })
   const [name, setName] = useState('')
   const [currency, setCurrency] = useState('USD')
   const [startDate, setStartDate] = useState('')
@@ -50,11 +52,16 @@ export function GrantFormDialog({ open, onOpenChange, grant, onSaved }: Props) {
     setNotes(grant?.notes ?? '')
   }, [open, grant])
 
+  useEffect(() => {
+    if (open && !grant && suggestedCode) setCode((current) => current || suggestedCode)
+  }, [open, grant, suggestedCode])
+
   const mutation = useMutation({
     mutationFn: () => {
       const payload = {
         donor_id: Number(donorId),
-        code,
+        // New SOF left at the suggested code: assigned by the server on save.
+        code: !grant && (!code.trim() || code === suggestedCode) ? null : code.trim(),
         name,
         currency_code: currency,
         start_date: startDate,
@@ -76,7 +83,7 @@ export function GrantFormDialog({ open, onOpenChange, grant, onSaved }: Props) {
     onError: (error) => toast.error(getApiErrorInfo(error).message),
   })
 
-  const canSave = donorId && code.trim() && name.trim() && currency && startDate && endDate && endDate >= startDate
+  const canSave = donorId && (grant ? code.trim() : true) && name.trim() && currency && startDate && endDate && endDate >= startDate
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -102,8 +109,8 @@ export function GrantFormDialog({ open, onOpenChange, grant, onSaved }: Props) {
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <Label required>SOF Code</Label>
-              <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="SOF-12345" />
+              <Label required={!!grant}>SOF Code</Label>
+              <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder={suggestedCode ?? 'Assigned automatically'} />
             </div>
             <div className="col-span-2 space-y-1.5">
               <Label required>Name</Label>

@@ -253,9 +253,6 @@ export function ChartOfAccountsPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">
-                Left at the default, the account is kept in the base currency ({baseCurrency}): entries in other currencies are converted to {baseCurrency}. Pick a currency for a bank account held in one currency: only entries in that currency can then be posted to it, and its balance is shown in that currency.
-              </p>
             </div>
             {!noOpeningBalance && (
               <div className="grid grid-cols-2 gap-4">

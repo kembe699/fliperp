@@ -28,7 +28,8 @@ class StoreGrantRequest extends FormRequest
 
         return [
             'donor_id' => [...$required, Rule::exists('donors', 'id')->where('company_id', $companyId)],
-            'code' => [...$required, 'string', 'max:50', Rule::unique('grants', 'code')->where('company_id', $companyId)->ignore($grant)],
+            // Optional on create: left empty, the next SOF-001 style code is assigned.
+            'code' => [...($grant ? ['sometimes', 'required'] : ['nullable']), 'string', 'max:50', Rule::unique('grants', 'code')->where('company_id', $companyId)->ignore($grant)],
             'name' => [...$required, 'string', 'max:255'],
             'currency_code' => [...$required, 'string', 'size:3', 'exists:currencies,code'],
             'start_date' => [...$required, 'date'],

@@ -31,7 +31,17 @@ class GrantService
 
     public function create(array $data): Grant
     {
+        if (! filled($data['code'] ?? null)) {
+            $data['code'] = $this->nextCode((int) ($data['company_id'] ?? \Illuminate\Support\Facades\Auth::user()->company_id));
+        }
+
         return Grant::create($data + ['status' => 'active']);
+    }
+
+    /** The next SOF-001 style code in this company. */
+    public function nextCode(int $companyId): string
+    {
+        return \App\Support\ReferenceSequence::next(Grant::withoutGlobalScopes()->where('company_id', $companyId), 'code', 'SOF', 3);
     }
 
     public function update(Grant $grant, array $data): Grant

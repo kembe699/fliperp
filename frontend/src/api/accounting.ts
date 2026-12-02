@@ -60,12 +60,19 @@ export async function fetchJournalEntry(id: number): Promise<JournalEntry> {
 
 export interface JournalEntryInput {
   branch_id?: number | null
-  reference_number: string
+  /** Empty/null = the next JE-0001 style number is assigned on save. */
+  reference_number?: string | null
   entry_date: string
   description?: string | null
   currency_code?: string
   exchange_rate?: number
   lines: ({ account_id: number; debit?: number; credit?: number; description?: string | null } & Partial<Coding>)[]
+}
+
+/** The number a new hand-made journal entry will get (shown in the form, editable). */
+export async function fetchNextJournalReference(): Promise<string> {
+  const { data } = await api.get<ApiResponse<{ reference_number: string }>>('/journal-entries/next-reference')
+  return data.data.reference_number
 }
 
 export async function createJournalEntry(values: JournalEntryInput): Promise<JournalEntry> {

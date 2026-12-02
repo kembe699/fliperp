@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 
-import { createJournalEntry } from '@/api/accounting'
+import { createJournalEntry, fetchNextJournalReference } from '@/api/accounting'
 import { fetchChartOfAccounts } from '@/api/reports'
 import { fetchBranches } from '@/api/branches'
 import { getApiErrorInfo } from '@/lib/api-errors'
@@ -40,6 +40,12 @@ export function JournalEntryFormPage() {
 
   const [branchId, setBranchId] = useState('none')
   const [referenceNumber, setReferenceNumber] = useState('')
+  // The next number in sequence, filled in for the user; they can overwrite it.
+  const { data: suggestedReference } = useQuery({ queryKey: ['journal-entries', 'next-reference'], queryFn: fetchNextJournalReference, staleTime: 0 })
+  const [referenceTouched, setReferenceTouched] = useState(false)
+  useEffect(() => {
+    if (suggestedReference && !referenceTouched) setReferenceNumber(suggestedReference)
+  }, [suggestedReference, referenceTouched])
   const [entryDate, setEntryDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [description, setDescription] = useState('')
   const baseCurrency = useAuthStore((state) => state.company?.currency_code) ?? 'USD'
@@ -59,7 +65,9 @@ export function JournalEntryFormPage() {
     mutationFn: () =>
       createJournalEntry({
         branch_id: branchId === 'none' ? null : Number(branchId),
-        reference_number: referenceNumber,
+        // Left as suggested (or blank): the server assigns the next number at
+        // save time, so two people adding entries at once don't collide.
+        reference_number: !referenceNumber.trim() || referenceNumber === suggestedReference ? null : referenceNumber.trim(),
         entry_date: entryDate,
         description: description || null,
         currency_code: currency,
@@ -85,7 +93,7 @@ export function JournalEntryFormPage() {
     onError: (error) => toast.error(getApiErrorInfo(error).message),
   })
 
-  const canSubmit = referenceNumber && entryDate && isBalanced && Number(rate) > 0 && rows.filter((row) => row.account_id).length >= 2
+  const canSubmit = entryDate && isBalanced && Number(rate) > 0 && rows.filter((row) => row.account_id).length >= 2
 
   return (
     <div>
@@ -94,8 +102,12 @@ export function JournalEntryFormPage() {
       <Card className="mb-4">
         <CardContent className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-1.5">
-            <Label required>Reference Number</Label>
-            <Input value={referenceNumber} onChange={(event) => setReferenceNumber(event.target.value)} placeholder="JE-001" />
+            <Label>Reference Number</Label>
+            <Input
+              value={referenceNumber}
+              onChange={(event) => { setReferenceTouched(true); setReferenceNumber(event.target.value) }}
+              placeholder={suggestedReference ?? 'Assigned automatically'}
+            />
           </div>
           <div className="space-y-1.5">
             <Label required>Entry Date</Label>
