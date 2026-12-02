@@ -19,6 +19,8 @@ class SupplierPaymentResource extends JsonResource
             'currency_code' => $this->currency_code,
             'exchange_rate' => (float) $this->exchange_rate,
             'payment_type_id' => $this->payment_type_id,
+            'account_id' => $this->account_id,
+            'account' => $this->whenLoaded('account', fn () => $this->account ? ['id' => $this->account->id, 'code' => $this->account->code, 'name' => $this->account->name] : null),
             'reference_number' => $this->reference_number,
             'paid_by' => $this->paid_by,
             'journal_entry_id' => $this->journal_entry_id,

@@ -7,6 +7,7 @@ import { fetchPayables, fetchReceivables } from '@/api/reports'
 import { formatCurrency } from '@/lib/currency'
 import { csvColumnsFromDataTable, exportToCsv } from '@/lib/csv-export'
 import { useBaseCurrency } from '@/hooks/use-base-currency'
+import { usePermissions } from '@/hooks/use-permissions'
 import type { AgingBucket, AgingDocument, AgingParty, PayablesReport, ReceivablesReport } from '@/types/aging'
 
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -50,6 +51,7 @@ interface Props {
 export function AgingReportView({ kind }: Props) {
   const base = useBaseCurrency()
   const isReceivables = kind === 'receivables'
+  const { can } = usePermissions()
   const partyLabel = isReceivables ? 'Customer' : 'Supplier'
   const documentLabel = isReceivables ? 'Invoice' : 'Bill'
 
@@ -124,6 +126,22 @@ export function AgingReportView({ kind }: Props) {
       accessor: (row) => BUCKETS.find((b) => b.key === row.bucket)?.label ?? row.bucket,
       render: (row) => <StatusBadge label={BUCKETS.find((b) => b.key === row.bucket)?.label ?? row.bucket} variant={BUCKET_VARIANT[row.bucket]} />,
     },
+    // Payables: pay a bill straight from here (opens its payment form, where
+    // the cash/bank account to pay from is chosen).
+    ...(!isReceivables && can('supplier-payments.create')
+      ? [
+          {
+            key: 'pay',
+            header: '',
+            render: (row: AgingDocument) =>
+              row.balance > 0 ? (
+                <Link className="text-sm font-medium text-primary hover:underline" to={`/supplier-bills/${row.id}?pay=1`}>
+                  Pay
+                </Link>
+              ) : null,
+          },
+        ]
+      : []),
   ]
 
   const reconciled = data ? Math.abs(data.difference) < 0.005 : true

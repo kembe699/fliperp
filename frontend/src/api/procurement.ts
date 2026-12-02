@@ -213,6 +213,8 @@ export interface SupplierPaymentInput {
   /** The bill's currency is always used; only the rate can be set (defaults to the rate for payment_date). */
   exchange_rate?: number
   payment_type_id?: number | null
+  /** The cash/bank account paid from; omitted = the default cash account. */
+  account_id?: number | null
   reference_number?: string | null
 }
 

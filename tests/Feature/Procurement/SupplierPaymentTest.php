@@ -109,3 +109,45 @@ it('never allows deleting a posted supplier payment', function () {
         ->assertStatus(422)
         ->assertJsonPath('success', false);
 });
+
+it('pays from the chosen bank account instead of the default cash account', function () {
+    $bank = \App\Models\ChartOfAccount::create([
+        'company_id' => $this->company->id, 'code' => '1015', 'name' => 'Equity Bank USD', 'type' => 'asset', 'is_active' => true,
+    ]);
+
+    $response = $this->postJson('/api/v1/supplier-payments', [
+        'supplier_id' => $this->supplier->id,
+        'supplier_bill_id' => $this->billId,
+        'payment_date' => now()->toDateString(),
+        'amount' => 250,
+        'account_id' => $bank->id,
+    ])->assertCreated()->assertJsonPath('data.account_id', $bank->id);
+
+    $lines = JournalEntryLine::where('journal_entry_id', $response->json('data.journal_entry_id'))->get();
+    expect((float) $lines->firstWhere('account_id', $bank->id)->credit)->toBe(250.0);
+    expect($lines->firstWhere('account_id', $this->accounts['1000']->id))->toBeNull();
+
+    $this->getJson("/api/v1/supplier-payments?supplier_bill_id={$this->billId}")
+        ->assertOk()->assertJsonPath('data.0.account.code', '1015');
+});
+
+it('defaults to the cash account and records it when no account is chosen', function () {
+    $this->postJson('/api/v1/supplier-payments', [
+        'supplier_id' => $this->supplier->id,
+        'supplier_bill_id' => $this->billId,
+        'payment_date' => now()->toDateString(),
+        'amount' => 100,
+    ])->assertCreated()->assertJsonPath('data.account_id', $this->accounts['1000']->id);
+});
+
+it('refuses to pay from an account that is not a cash or bank (asset) account', function () {
+    $this->postJson('/api/v1/supplier-payments', [
+        'supplier_id' => $this->supplier->id,
+        'supplier_bill_id' => $this->billId,
+        'payment_date' => now()->toDateString(),
+        'amount' => 100,
+        'account_id' => $this->accounts['2000']->id,
+    ])->assertUnprocessable()->assertJsonValidationErrors('account_id');
+
+    $this->assertDatabaseHas('supplier_bills', ['id' => $this->billId, 'amount_paid' => 0]);
+});

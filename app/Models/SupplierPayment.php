@@ -16,6 +16,7 @@ class SupplierPayment extends TenantModel
         'payment_date',
         'amount',
         'payment_type_id',
+        'account_id',
         'reference_number',
         'paid_by',
         'journal_entry_id',
@@ -45,6 +46,12 @@ class SupplierPayment extends TenantModel
     public function paidBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'paid_by');
+    }
+
+    /** The cash/bank account the payment was made from. */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'account_id');
     }
 
     public function journalEntry(): BelongsTo

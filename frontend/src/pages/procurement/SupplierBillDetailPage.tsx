@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Download, ExternalLink } from 'lucide-react'
@@ -13,6 +13,8 @@ import {
   fetchSuppliers,
 } from '@/api/procurement'
 import { fetchPaymentTypes } from '@/api/pos'
+import { fetchChartOfAccounts } from '@/api/reports'
+import { useSystemAccounts } from '@/hooks/use-system-accounts'
 import { fetchUsers } from '@/api/settings'
 import { formatCurrency } from '@/lib/currency'
 import { formatDate } from '@/lib/format'
@@ -33,6 +35,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FlipLoaderBlock } from '@/components/brand/FlipLoader'
 
+const DEFAULT_CASH = '__default_cash'
+
 export function SupplierBillDetailPage() {
   const { id } = useParams<{ id: string }>()
   const billId = Number(id)
@@ -42,6 +46,7 @@ export function SupplierBillDetailPage() {
 
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [paymentTypeId, setPaymentTypeId] = useState('')
+  const [paidFromId, setPaidFromId] = useState(DEFAULT_CASH)
   const [amount, setAmount] = useState('')
   const [amountError, setAmountError] = useState<string | null>(null)
   const [referenceNumber, setReferenceNumber] = useState('')
@@ -52,6 +57,9 @@ export function SupplierBillDetailPage() {
   const { data: bill, isLoading } = useQuery({ queryKey: ['supplier-bill', id], queryFn: () => fetchSupplierBill(billId), enabled: !!billId })
   const { data: suppliers } = useQuery({ queryKey: ['suppliers-all'], queryFn: () => fetchSuppliers({ per_page: 100 }) })
   const { data: paymentTypes } = useQuery({ queryKey: ['payment-types'], queryFn: fetchPaymentTypes, enabled: paymentDialogOpen })
+  const { data: accounts = [] } = useQuery({ queryKey: ['chart-of-accounts'], queryFn: fetchChartOfAccounts, enabled: paymentDialogOpen })
+  const { byFunction: systemAccounts } = useSystemAccounts()
+  const defaultCash = systemAccounts.cash
   const { data: payments, isLoading: paymentsLoading } = useQuery({
     queryKey: ['supplier-payments', billId],
     queryFn: () => fetchSupplierPayments({ supplier_bill_id: billId, per_page: 100 }),
@@ -87,6 +95,7 @@ export function SupplierBillDetailPage() {
     setAmount('')
     setAmountError(null)
     setPaymentTypeId('')
+    setPaidFromId(DEFAULT_CASH)
     setReferenceNumber('')
     setPaymentDate(new Date().toISOString().slice(0, 10))
   }
@@ -95,6 +104,16 @@ export function SupplierBillDetailPage() {
     setAmount(bill ? String(bill.balance_due) : '')
     setPaymentDialogOpen(true)
   }
+
+  // ?pay=1 (the Pay link on Accounts Payable) opens the payment form once the bill has loaded.
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    if (searchParams.get('pay') !== '1' || !bill) return
+    if (bill.balance_due > 0) openPaymentDialog()
+    searchParams.delete('pay')
+    setSearchParams(searchParams, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bill, searchParams])
 
   const paymentMutation = useMutation({
     mutationFn: () =>
@@ -105,6 +124,7 @@ export function SupplierBillDetailPage() {
         amount: Number(amount),
         exchange_rate: Number(paymentRate),
         payment_type_id: paymentTypeId ? Number(paymentTypeId) : null,
+        account_id: paidFromId === DEFAULT_CASH ? null : Number(paidFromId),
         reference_number: referenceNumber || null,
       }),
     onSuccess: () => {
@@ -118,7 +138,7 @@ export function SupplierBillDetailPage() {
     },
     onError: (error) => {
       const info = getApiErrorInfo(error)
-      const fieldError = info.errors?.amount?.[0]
+      const fieldError = info.errors?.amount?.[0] ?? info.errors?.account_id?.[0]
       if (fieldError) {
         setAmountError(fieldError)
       } else {
@@ -126,6 +146,12 @@ export function SupplierBillDetailPage() {
       }
     },
   })
+
+  // Cash and bank accounts that can pay this bill: active, postable assets
+  // that aren't held in some other currency.
+  const payingAccounts = accounts.filter(
+    (a) => a.type === 'asset' && a.is_postable !== false && a.is_active && a.id !== defaultCash?.id && (!a.currency_code || a.currency_code === bill?.currency_code),
+  )
 
   if (isLoading || !bill) {
     return <FlipLoaderBlock label="Loading supplier bill…" />
@@ -261,6 +287,7 @@ export function SupplierBillDetailPage() {
                 <th className="px-4 py-3">Date</th>
                 <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">Payment Type</th>
+                <th className="px-4 py-3">Paid From</th>
                 <th className="px-4 py-3">Reference</th>
                 <th className="px-4 py-3">Paid By</th>
               </tr>
@@ -268,11 +295,11 @@ export function SupplierBillDetailPage() {
             <tbody>
               {paymentsLoading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6"><FlipLoaderBlock className="min-h-[120px]" /></td>
+                  <td colSpan={6} className="px-4 py-6"><FlipLoaderBlock className="min-h-[120px]" /></td>
                 </tr>
               ) : !payments?.data.length ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-sm text-muted-foreground">No payments recorded yet.</td>
+                  <td colSpan={6} className="px-4 py-6 text-center text-sm text-muted-foreground">No payments recorded yet.</td>
                 </tr>
               ) : (
                 payments.data.map((payment) => (
@@ -280,6 +307,7 @@ export function SupplierBillDetailPage() {
                     <td className="px-4 py-3 text-foreground">{formatDate(payment.payment_date)}</td>
                     <td className="px-4 py-3 font-medium text-foreground">{formatCurrency(payment.amount, bill.currency_code)}</td>
                     <td className="px-4 py-3 text-foreground">{paymentTypeName(payment.payment_type_id)}</td>
+                    <td className="px-4 py-3 text-foreground">{payment.account ? `${payment.account.code} ${payment.account.name}` : '—'}</td>
                     <td className="px-4 py-3 text-foreground">{payment.reference_number ?? '—'}</td>
                     <td className="px-4 py-3 text-foreground">{paidByName(payment.paid_by)}</td>
                   </tr>
@@ -324,6 +352,24 @@ export function SupplierBillDetailPage() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label required>Paid From</Label>
+              <Select value={paidFromId} onValueChange={setPaidFromId}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT_CASH}>{defaultCash ? `${defaultCash.code} ${defaultCash.name}` : 'Default cash account'}</SelectItem>
+                  {payingAccounts.map((a) => (
+                    <SelectItem key={a.id} value={String(a.id)}>
+                      {a.code} {a.name}
+                      {a.currency_code ? ` (${a.currency_code})` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">The cash or bank account the money leaves from.</p>
             </div>
             <div className="space-y-1.5">
               <Label>Reference Number</Label>

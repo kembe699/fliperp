@@ -157,6 +157,9 @@ export interface SupplierPayment {
   currency_code: string
   exchange_rate: number
   payment_type_id: number | null
+  /** The cash/bank account the payment was made from. */
+  account_id: number | null
+  account?: { id: number; code: string; name: string } | null
   reference_number: string | null
   paid_by: number | null
   journal_entry_id: number | null
