@@ -219,6 +219,10 @@ Route::prefix('v1')->group(function () {
         // Declared before the resource so 'lookup'/'currencies' aren't read as {exchange_rate} ids.
         Route::get('exchange-rates/lookup', [ExchangeRateController::class, 'lookup']);
         Route::get('exchange-rates/currencies', [ExchangeRateController::class, 'currencies']);
+        // Managing the shared currency list (Exchange Rates › Currencies); listing stays public above.
+        Route::post('currencies', [CurrencyController::class, 'store']);
+        Route::put('currencies/{currency}', [CurrencyController::class, 'update']);
+        Route::delete('currencies/{currency}', [CurrencyController::class, 'destroy']);
         Route::apiResource('exchange-rates', ExchangeRateController::class);
 
         // Month-end revaluation of foreign-currency accounts.

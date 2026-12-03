@@ -19,6 +19,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { CurrenciesTab } from './CurrenciesTab'
 
 const pillTrigger = 'h-8 w-auto gap-1.5 rounded-full border-border bg-card px-3.5 text-sm text-muted-foreground'
 const rateFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 })
@@ -29,6 +31,7 @@ export function ExchangeRatesPage() {
   const base = useAuthStore((state) => state.company?.currency_code) ?? 'USD'
   const currencies = useAuthStore((state) => state.currencies)
 
+  const [tab, setTab] = useState('rates')
   const [currencyFilter, setCurrencyFilter] = useState('all')
   const { data, isLoading, isError } = useQuery({
     queryKey: ['exchange-rates', 'list', currencyFilter],
@@ -98,52 +101,68 @@ export function ExchangeRatesPage() {
         parent="Accounting"
         title="Exchange Rates"
         action={
-          <div className="flex gap-2">
-            <ExportCsvButton onExport={async () => exportToCsv('exchange-rates.csv', csvColumnsFromDataTable(columns), rates)} />
-            {can('exchange-rates.create') && (
-              <Button onClick={() => { setEditing(null); setFormOpen(true) }}>
-                <Plus className="h-4 w-4" />
-                New Rate
-              </Button>
-            )}
-          </div>
+          tab === 'rates' && (
+            <div className="flex gap-2">
+              <ExportCsvButton onExport={async () => exportToCsv('exchange-rates.csv', csvColumnsFromDataTable(columns), rates)} />
+              {can('exchange-rates.create') && (
+                <Button onClick={() => { setEditing(null); setFormOpen(true) }}>
+                  <Plus className="h-4 w-4" />
+                  New Rate
+                </Button>
+              )}
+            </div>
+          )
         }
       />
 
-      <p className="mb-4 text-sm text-muted-foreground">
-        Rates are entered per date as how many units of a currency equal 1 {base}, the base currency the ledger is kept in. A transaction uses the
-        latest rate on or before its own date, unless a different rate is typed on the document.
-      </p>
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="mb-4">
+          <TabsTrigger value="rates">Rates</TabsTrigger>
+          <TabsTrigger value="currencies">Currencies</TabsTrigger>
+        </TabsList>
 
-      <FilterBar>
-        <Select value={currencyFilter} onValueChange={setCurrencyFilter}>
-          <SelectTrigger className={pillTrigger}>
-            <SelectValue placeholder="Currency" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All currencies</SelectItem>
-            {filterOptions.map((code) => (
-              <SelectItem key={code} value={code}>
-                {code}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FilterBar>
+        <TabsContent value="currencies">
+          <CurrenciesTab base={base} />
+        </TabsContent>
 
-      {isError ? (
-        <p className="rounded-xl border border-border bg-card p-6 text-sm text-destructive">Could not load exchange rates. Please try again.</p>
-      ) : (
-        <DataTable
-          columns={columns}
-          data={rates}
-          rowKey={(row) => row.id}
-          isLoading={isLoading}
-          rowActions={rowActions}
-          emptyTitle="No exchange rates yet"
-          emptySubtext={`Add a rate to record transactions in a currency other than ${base}.`}
-        />
-      )}
+        <TabsContent value="rates">
+
+        <p className="mb-4 text-sm text-muted-foreground">
+          Rates are entered per date as how many units of a currency equal 1 {base}, the base currency the ledger is kept in. A transaction uses the
+          latest rate on or before its own date, unless a different rate is typed on the document.
+        </p>
+
+        <FilterBar>
+          <Select value={currencyFilter} onValueChange={setCurrencyFilter}>
+            <SelectTrigger className={pillTrigger}>
+              <SelectValue placeholder="Currency" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All currencies</SelectItem>
+              {filterOptions.map((code) => (
+                <SelectItem key={code} value={code}>
+                  {code}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterBar>
+
+        {isError ? (
+          <p className="rounded-xl border border-border bg-card p-6 text-sm text-destructive">Could not load exchange rates. Please try again.</p>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={rates}
+            rowKey={(row) => row.id}
+            isLoading={isLoading}
+            rowActions={rowActions}
+            emptyTitle="No exchange rates yet"
+            emptySubtext={`Add a rate to record transactions in a currency other than ${base}.`}
+          />
+        )}
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent>

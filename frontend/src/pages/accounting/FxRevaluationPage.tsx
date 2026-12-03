@@ -92,7 +92,7 @@ export function FxRevaluationPage() {
 
       <div className="mb-4 space-y-3 rounded-xl border border-border bg-card p-4">
         <p className="text-sm text-muted-foreground">
-          Restates every account held in a foreign currency (Chart of Accounts › Currency) at the exchange rate in force on the date below. The
+          Restates every account held in a foreign currency (the Currency set on the account in Chart of Accounts) at the exchange rate in force on the date below. The
           difference from its book value is posted as an unrealised exchange gain or loss. Balances in the account's own currency don't change.
         </p>
         <div className="flex flex-wrap items-end gap-3">
@@ -133,7 +133,7 @@ export function FxRevaluationPage() {
           searchable={false}
           dateFilterKey={false}
           emptyTitle="No foreign-currency accounts with a balance"
-          emptySubtext="Set a currency on a bank account under Chart of Accounts, then post entries to it in that currency."
+          emptySubtext="Nothing was posted in a foreign currency on or before this date. Set the Currency on a bank or cash account in Chart of Accounts (add new currencies under Exchange Rates › Currencies), post entries to it in that currency, and revalue as at a date after them."
         />
       )}
     </div>

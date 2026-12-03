@@ -54,4 +54,8 @@ export interface Currency {
   code: string
   name: string
   symbol: string
+  /** Built-in (shared, read-only) rather than added by a company. */
+  is_system?: boolean
+  /** Added by the signed-in user's company, so it may rename or remove it. */
+  can_manage?: boolean
 }

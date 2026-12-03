@@ -14,6 +14,9 @@ class CurrencyResource extends JsonResource
             'code' => $this->code,
             'name' => $this->name,
             'symbol' => $this->symbol,
+            // Built-in currencies are shared and read-only; one a company added can be changed by that company.
+            'is_system' => $this->company_id === null,
+            'can_manage' => $this->company_id !== null && $this->company_id === $request->user('sanctum')?->company_id,
         ];
     }
 }

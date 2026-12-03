@@ -9,6 +9,20 @@ export async function fetchCurrencies(): Promise<Currency[]> {
   return data.data
 }
 
+export async function createCurrency(input: { code: string; name: string; symbol: string }): Promise<Currency> {
+  const { data } = await api.post<ApiResponse<Currency>>('/currencies', input)
+  return data.data
+}
+
+export async function updateCurrency(id: number, input: { name: string; symbol: string }): Promise<Currency> {
+  const { data } = await api.put<ApiResponse<Currency>>(`/currencies/${id}`, input)
+  return data.data
+}
+
+export async function deleteCurrency(id: number): Promise<void> {
+  await api.delete(`/currencies/${id}`)
+}
+
 // Company (single-record settings form)
 export async function fetchCompany(id: number): Promise<Company> {
   const { data } = await api.get<ApiResponse<Company>>(`/companies/${id}`)
