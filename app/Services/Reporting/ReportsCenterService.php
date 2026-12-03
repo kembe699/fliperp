@@ -667,6 +667,8 @@ class ReportsCenterService
                         'device' => $a->user_agent ?: '',
                     ];
                 });
+            // Show what an id names (Cash, the customer, the user) rather than the bare number.
+            $rows = collect(app(\App\Services\Audit\AuditValueResolver::class)->resolve($companyId, $rows->all()));
 
             return [
                 'columns' => [$this->col('when', 'When', 'text'), $this->col('user', 'User', 'text'), $this->col('module', 'Module', 'text'), $this->col('action', 'Action', 'text'), $this->col('record', 'Record', 'text'), $this->col('ip', 'IP address', 'text')],

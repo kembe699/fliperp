@@ -132,3 +132,34 @@ it('general ledger names the account debited and the account credited on each tr
         expect($row['debited'])->not->toBe('—')->and($row['credited'])->not->toBe('—');
     }
 });
+
+it('audit log shows what an id names instead of the bare number, and only the company\'s own records', function () {
+    $cash = \App\Models\PaymentType::create(['company_id' => $this->company->id, 'name' => 'Cash', 'type' => 'cash', 'is_active' => true]);
+    $customer = createCustomer($this->company, ['name' => 'Acme Traders']);
+    [$other] = createCompanyWithMainBranch();
+    $foreign = \App\Models\PaymentType::create(['company_id' => $other->id, 'name' => 'Secret Bank', 'type' => 'cash', 'is_active' => true]);
+
+    \App\Models\AuditLog::create([
+        'company_id' => $this->company->id, 'user_id' => $this->admin->id, 'action' => 'created', 'module' => 'CustomerPayment', 'record_id' => 11,
+        'old_values' => null,
+        'new_values' => ['amount' => 50, 'payment_type_id' => $cash->id, 'customer_id' => $customer->id, 'received_by' => $this->admin->id, 'exchange_rate' => 1],
+        'created_at' => '2026-01-15 09:00:00',
+    ]);
+    \App\Models\AuditLog::create([
+        'company_id' => $this->company->id, 'user_id' => $this->admin->id, 'action' => 'updated', 'module' => 'CustomerPayment', 'record_id' => 11,
+        'old_values' => ['payment_type_id' => $cash->id], 'new_values' => ['payment_type_id' => $foreign->id],
+        'created_at' => '2026-01-16 09:00:00',
+    ]);
+
+    $rows = collect(center('audit')['rows'])->where('module', 'CustomerPayment')->keyBy('action');
+    $created = collect($rows['created']['changes'])->keyBy('field');
+    $updated = collect($rows['updated']['changes'])->keyBy('field');
+
+    expect($created['payment_type_id']['to'])->toBe('Cash')
+        ->and($created['customer_id']['to'])->toBe('Acme Traders')
+        ->and($created['received_by']['to'])->toBe($this->admin->name)
+        ->and($created['amount']['to'])->toBe(50)
+        ->and($created['exchange_rate']['to'])->toBe(1)
+        ->and($updated['payment_type_id']['from'])->toBe('Cash')
+        ->and($updated['payment_type_id']['to'])->toBe($foreign->id);
+});
