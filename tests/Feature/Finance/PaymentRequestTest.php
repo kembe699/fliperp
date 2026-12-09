@@ -297,6 +297,59 @@ it('notifies the next approver, the requester and Finance', function () {
     Notification::assertSentTo($this->finance, PaymentRequestReadyToPay::class, fn ($n, $channels) => in_array('mail', $channels, true) && in_array('database', $channels, true));
 });
 
+it('emails the requester each step, and tells approvers when a request is rejected or paid', function () {
+    $pr = ($this->raise)(['amount' => 900]);
+    $this->postJson("/api/v1/payment-requests/{$pr['id']}/submit")->assertOk();
+
+    ($this->as)($this->po)->postJson("/api/v1/payment-requests/{$pr['id']}/approve", ['comment' => 'Fine by me'])->assertOk();
+    Notification::assertSentTo($this->requester, PaymentRequestDecided::class, function ($n, $channels) {
+        $data = $n->toArray($this->requester);
+
+        return $n->decision === 'step_approved' && in_array('mail', $channels, true)
+            && str_contains($data['body'], 'Paul Officer approved step 1 (Program Officer)')
+            && str_contains($data['body'], 'waiting for step 2: Executive Director');
+    });
+    Notification::assertNotSentTo($this->po, PaymentRequestDecided::class); // never about your own action
+
+    ($this->as)($this->ed)->postJson("/api/v1/payment-requests/{$pr['id']}/approve")->assertOk();
+    ($this->as)($this->finance)->postJson("/api/v1/payment-requests/{$pr['id']}/pay", ['payment_date' => '2026-11-18', 'reference' => 'CHQ 7'])->assertOk();
+    foreach ([$this->requester, $this->po, $this->ed] as $who) {
+        Notification::assertSentTo($who, PaymentRequestDecided::class, fn ($n) => $n->decision === 'paid' && str_contains($n->toArray($who)['body'], 'CHQ 7'));
+    }
+    Notification::assertNotSentTo($this->finance, PaymentRequestDecided::class, fn ($n) => $n->decision === 'paid');
+
+    // A rejection at step 2 reaches the requester and the step-1 approver.
+    $pr2 = ($this->raise)(['amount' => 950]);
+    $this->postJson("/api/v1/payment-requests/{$pr2['id']}/submit")->assertOk();
+    ($this->as)($this->po)->postJson("/api/v1/payment-requests/{$pr2['id']}/approve")->assertOk();
+    ($this->as)($this->ed)->postJson("/api/v1/payment-requests/{$pr2['id']}/reject", ['comment' => 'Too high'])->assertOk();
+    Notification::assertSentTo($this->requester, PaymentRequestDecided::class, fn ($n) => $n->paymentRequest->id === $pr2['id'] && $n->decision === 'rejected'
+        && str_contains($n->toArray($this->requester)['body'], 'You can change it'));
+    Notification::assertSentTo($this->po, PaymentRequestDecided::class, fn ($n) => $n->paymentRequest->id === $pr2['id'] && $n->decision === 'rejected'
+        && str_contains($n->toArray($this->po)['body'], 'gone back to the requester'));
+});
+
+it('emails everyone involved when a request is cancelled', function () {
+    // Cancelled while waiting at step 2: requester (not the canceller here), the step-1 approver and the step-2 approver.
+    $pr = ($this->raise)(['amount' => 900]);
+    $this->postJson("/api/v1/payment-requests/{$pr['id']}/submit")->assertOk();
+    ($this->as)($this->po)->postJson("/api/v1/payment-requests/{$pr['id']}/approve")->assertOk();
+    ($this->as)($this->requester)->postJson("/api/v1/payment-requests/{$pr['id']}/cancel", ['comment' => 'Duplicate'])->assertOk();
+
+    $cancelled = fn ($n, $channels) => $n->decision === 'cancelled' && $n->comment === 'Duplicate' && in_array('mail', $channels, true);
+    Notification::assertSentTo($this->po, PaymentRequestDecided::class, $cancelled);
+    Notification::assertSentTo($this->ed, PaymentRequestDecided::class, $cancelled);
+    Notification::assertNotSentTo($this->requester, PaymentRequestDecided::class, fn ($n) => $n->decision === 'cancelled'); // they did it
+    Notification::assertNotSentTo($this->finance, PaymentRequestDecided::class, fn ($n) => $n->decision === 'cancelled');
+
+    // Cancelled once fully approved: Finance hears too.
+    $pr2 = ($this->raise)(['amount' => 300]);
+    $this->postJson("/api/v1/payment-requests/{$pr2['id']}/submit")->assertOk();
+    ($this->as)($this->po)->postJson("/api/v1/payment-requests/{$pr2['id']}/approve")->assertOk();
+    ($this->as)($this->requester)->postJson("/api/v1/payment-requests/{$pr2['id']}/cancel")->assertOk();
+    Notification::assertSentTo($this->finance, PaymentRequestDecided::class, fn ($n) => $n->decision === 'cancelled' && $n->paymentRequest->id === $pr2['id']);
+});
+
 it('lists my requests and the ones waiting for my approval', function () {
     $a = ($this->raise)(['amount' => 100]);
     $b = ($this->raise)(['amount' => 900]);

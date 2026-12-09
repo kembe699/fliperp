@@ -28,6 +28,8 @@ export const NOTIFICATION_ICONS: Record<string, LucideIcon> = {
   payment_request_rejected: XCircle,
   payment_request_paid: Wallet,
   payment_request_ready_to_pay: Wallet,
+  payment_request_step_approved: CheckCircle2,
+  payment_request_cancelled: Ban,
 }
 
 export function iconForCategory(category: string): LucideIcon {
@@ -48,6 +50,8 @@ export const CATEGORY_LABELS: Record<string, string> = {
   payment_request_rejected: 'Payment Request',
   payment_request_paid: 'Payment Request',
   payment_request_ready_to_pay: 'Payment Request',
+  payment_request_step_approved: 'Payment Request',
+  payment_request_cancelled: 'Payment Request',
 }
 
 export function labelForCategory(category: string): string {

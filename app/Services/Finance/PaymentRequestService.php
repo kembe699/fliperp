@@ -190,7 +190,7 @@ class PaymentRequestService
 
     public function approve(PaymentRequest $request, User $user, ?string $comment = null): PaymentRequest
     {
-        [$request, $finished] = DB::transaction(function () use ($request, $user, $comment) {
+        [$request, $finished, $step] = DB::transaction(function () use ($request, $user, $comment) {
             $request = PaymentRequest::query()->lockForUpdate()->findOrFail($request->id);
             $step = $this->stepFor($request, $user);
 
@@ -202,13 +202,14 @@ class PaymentRequestService
             $request->update(['status' => $to, 'approved_at' => $finished ? now() : null]);
             $this->log($request, $user, 'approved', $from, $to, $comment, "Step {$step->sequence}: {$step->label}");
 
-            return [$request, $finished];
+            return [$request, $finished, $step];
         });
 
         if ($finished) {
-            $this->notify(collect([$request->requester]), new PaymentRequestDecided($request, 'approved', $user, $comment));
+            $this->notify(collect([$request->requester]), new PaymentRequestDecided($request, 'approved', $user, $comment), $user);
             $this->notify($this->recipients->usersWithPermission($request->company_id, 'payment-requests.pay'), new PaymentRequestReadyToPay($request));
         } else {
+            $this->notify(collect([$request->requester]), new PaymentRequestDecided($request, 'step_approved', $user, $comment, $step), $user);
             $this->notifyStepApprovers($request);
         }
 
@@ -232,7 +233,11 @@ class PaymentRequestService
             return $request;
         });
 
-        $this->notify(collect([$request->requester]), new PaymentRequestDecided($request, 'rejected', $user, $comment));
+        $this->notify(
+            collect([$request->requester])->merge($this->roundApprovers($request)),
+            new PaymentRequestDecided($request, 'rejected', $user, $comment),
+            $user,
+        );
 
         return $request->fresh(self::LOADED);
     }
@@ -301,24 +306,33 @@ class PaymentRequestService
             return $request;
         });
 
-        $this->notify(collect([$request->requester]), new PaymentRequestDecided($request, 'paid', $user, null));
+        $this->notify(
+            collect([$request->requester])->merge($this->roundApprovers($request)),
+            new PaymentRequestDecided($request, 'paid', $user, null),
+            $user,
+        );
 
         return $request->fresh(self::LOADED);
     }
 
     public function cancel(PaymentRequest $request, User $user, ?string $comment = null): PaymentRequest
     {
-        return DB::transaction(function () use ($request, $user, $comment) {
+        [$request, $recipients] = DB::transaction(function () use ($request, $user, $comment) {
             $request = PaymentRequest::query()->lockForUpdate()->findOrFail($request->id);
             $this->mustBe($request, ['draft', 'submitted', 'partially_approved', 'rejected', 'approved'], 'A paid or cancelled payment request cannot be cancelled.');
 
             $from = $request->status;
+            $recipients = $this->cancellationRecipients($request);
             $request->approvals()->where('round', $request->approval_round)->where('status', 'pending')->update(['status' => 'cancelled']);
             $request->update(['status' => 'cancelled', 'cancelled_at' => now()]);
             $this->log($request, $user, 'cancelled', $from, 'cancelled', $comment);
 
-            return $request->fresh(self::LOADED);
+            return [$request, $recipients];
         });
+
+        $this->notify($recipients, new PaymentRequestDecided($request, 'cancelled', $user, $comment), $user);
+
+        return $request->fresh(self::LOADED);
     }
 
     /** @param  UploadedFile[]  $files */
@@ -625,6 +639,35 @@ class PaymentRequestService
         ]);
     }
 
+    /** People who already approved a step of the current round. */
+    protected function roundApprovers(PaymentRequest $request): Collection
+    {
+        $ids = $request->approvals()->where('round', $request->approval_round)->where('status', 'approved')->whereNotNull('decided_by')->pluck('decided_by');
+
+        return $ids->isEmpty() ? collect() : User::query()->whereIn('id', $ids)->where('is_active', true)->get();
+    }
+
+    /**
+     * Who hears that a request was cancelled: the requester, and once it has
+     * gone for approval, those who approved it, whoever was due to approve
+     * next, and Finance if it was already approved and waiting for payment.
+     */
+    protected function cancellationRecipients(PaymentRequest $request): Collection
+    {
+        $users = collect([$request->requester]);
+        if (in_array($request->status, ['submitted', 'partially_approved', 'approved'], true)) {
+            $users = $users->merge($this->roundApprovers($request));
+            if ($step = $request->pendingApproval()) {
+                $users = $users->merge($this->candidatesFor($request, $step));
+            }
+            if ($request->status === 'approved') {
+                $users = $users->merge($this->recipients->usersWithPermission($request->company_id, 'payment-requests.pay'));
+            }
+        }
+
+        return $users;
+    }
+
     protected function notifyStepApprovers(PaymentRequest $request): void
     {
         $step = $request->pendingApproval();
@@ -637,9 +680,9 @@ class PaymentRequestService
      * In-app (and email) notification. A failure to notify never undoes the
      * approval or payment it reports: it is logged and the action stands.
      */
-    protected function notify(Collection $users, BaseNotification $notification): void
+    protected function notify(Collection $users, BaseNotification $notification, ?User $except = null): void
     {
-        $users = $users->filter()->unique('id');
+        $users = $users->filter()->unique('id')->reject(fn (User $u) => $except && $u->id === $except->id);
         if ($users->isEmpty()) {
             return;
         }
