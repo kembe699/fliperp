@@ -92,6 +92,14 @@ export function CenterReport({ entry }: { entry: CenterEntry }) {
   const [source, setSource] = useState(entry.source?.[0]?.value ?? 'all')
   const [status, setStatus] = useState(ALL)
   const [accountType, setAccountType] = useState(ALL)
+  // A report about one record (a budget period): '' lets the server pick the latest.
+  const [refId, setRefId] = useState('')
+  const { data: pickerOptions = [] } = useQuery({
+    queryKey: ['reports-center-picker', entry.id],
+    queryFn: () => entry.picker!.load(),
+    enabled: !!entry.picker,
+    staleTime: 5 * 60_000,
+  })
 
   const { data: branches = [] } = useQuery({ queryKey: ['branches'], queryFn: fetchBranches, staleTime: 5 * 60_000 })
   const params = {
@@ -102,6 +110,7 @@ export function CenterReport({ entry }: { entry: CenterEntry }) {
     source: entry.source ? source : undefined,
     status: status === ALL ? undefined : status,
     account_type: entry.accountType && accountType !== ALL ? accountType : undefined,
+    ref_id: entry.picker && refId ? Number(refId) : undefined,
   }
   const { data, isFetching, isError, error, refetch } = useQuery({
     queryKey: ['reports-center', entry.report, params],
@@ -168,6 +177,23 @@ export function CenterReport({ entry }: { entry: CenterEntry }) {
                   {branches.map((b) => (
                     <SelectItem key={b.id} value={String(b.id)}>
                       {b.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+          {entry.picker && (
+            <Field label={entry.picker.label}>
+              <Select value={refId || '__latest'} onValueChange={(v) => setRefId(v === '__latest' ? '' : v)}>
+                <SelectTrigger className="h-9 w-[220px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__latest">{entry.picker.latestLabel}</SelectItem>
+                  {pickerOptions.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -276,6 +302,7 @@ export function CenterReport({ entry }: { entry: CenterEntry }) {
         </Card>
       )}
 
+      {data?.note && <p className="text-sm text-muted-foreground">{data.note}</p>}
       {data?.kpis && <KpiGrid data={data} />}
       {data && (entry.report === 'overview' || groupBy === 'day' || groupBy === 'month') && data.rows.length > 1 && <TrendChart data={data} />}
       {data && <TotalsStrip data={data} />}

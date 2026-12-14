@@ -27,9 +27,10 @@ import { FlipLoaderBlock } from '@/components/brand/FlipLoader'
  * is reported in) next to the ledger's base currency; "Show in" converts the
  * base columns only, like any other report.
  */
-export function GrantReportPage() {
+export function GrantReportPage({ grantId: chosenId }: { grantId?: number } = {}) {
   const { id } = useParams<{ id: string }>()
-  const grantId = Number(id)
+  // Reports Center passes the SOF picked there; the SOF page passes it in the URL.
+  const grantId = chosenId ?? Number(id)
   const base = useBaseCurrency()
   const [showIn, setShowIn] = useState(base)
   const [from, setFrom] = useState('')

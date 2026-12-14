@@ -45,11 +45,28 @@ class ReportsCenterController extends Controller
         'payroll' => 'Payroll Summary',
         'audit' => 'Staff Activity / Audit Log',
         'general-ledger' => 'General Ledger (Transaction Listing)',
+        'payment-requests' => 'Payment Requests',
+        'tax' => 'Tax / VAT',
+        'assets' => 'Fixed Asset Register',
+        'purchase-orders' => 'Purchase Orders',
+        'quotations' => 'Quotations',
+        'stock-adjustments' => 'Stock Adjustments',
+        'stock-transfers' => 'Stock Transfers',
+        'cash-drawers' => 'Cash Drawer Variances',
+        'employees' => 'Employees & Headcount',
+        'leave' => 'Leave',
+        'attendance' => 'Attendance',
+        'contracts' => 'Employment Contracts',
+        'dispatches' => 'Dispatches',
+        'budget-vs-actual' => 'Budget vs Actual',
+        'grants' => 'Grants (SOF) Summary',
     ];
 
     protected function data(Request $request, string $report): array
     {
         abort_unless(in_array($report, ReportsCenterService::REPORTS, true), 404, 'Unknown report');
+        $needs = ReportsCenterService::PERMISSIONS[$report] ?? null;
+        abort_if($needs && ! $request->user()->can($needs), 403, 'You do not have access to this report.');
 
         $filters = $request->validate([
             'from' => ['nullable', 'date'],
@@ -59,11 +76,14 @@ class ReportsCenterController extends Controller
             'source' => ['nullable', Rule::in(['all', 'pos', 'invoice'])],
             'status' => ['nullable', 'string', 'max:30'],
             'account_type' => ['nullable', Rule::in(['asset', 'liability', 'equity', 'revenue', 'expense'])],
+            // The one record a report is about (Budget vs Actual: the budget period).
+            'ref_id' => ['nullable', 'integer'],
         ]);
 
         $filters['from'] ??= now()->startOfMonth()->toDateString();
         $filters['to'] ??= now()->toDateString();
         $filters['branch_id'] = isset($filters['branch_id']) ? (int) $filters['branch_id'] : null;
+        $filters['ref_id'] = isset($filters['ref_id']) ? (int) $filters['ref_id'] : null;
 
         return $this->reports->run($report, $request->user()->company_id, $filters) + [
             'report' => $report,

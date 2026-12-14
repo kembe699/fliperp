@@ -3,6 +3,7 @@
 namespace App\Services\Reporting;
 
 use App\Models\JournalEntry;
+use App\Services\Reporting\Concerns\OperationalReports;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -23,9 +24,34 @@ use InvalidArgumentException;
  */
 class ReportsCenterService
 {
+    use OperationalReports;
+
     public const REPORTS = [
         'overview', 'revenue-accounts', 'expense-accounts', 'revenue', 'collections',
         'purchases', 'supplier-payments', 'stock', 'stock-movements', 'payroll', 'audit', 'general-ledger',
+        'payment-requests', 'tax', 'assets', 'purchase-orders', 'quotations', 'stock-adjustments', 'stock-transfers',
+        'cash-drawers', 'employees', 'leave', 'attendance', 'contracts', 'dispatches', 'budget-vs-actual', 'grants',
+    ];
+
+    /**
+     * Reports that also need the module's own view permission (on top of
+     * reports.view): payroll-free HR data, payment requests, drawers, etc.
+     */
+    public const PERMISSIONS = [
+        'payment-requests' => 'payment-requests.view',
+        'assets' => 'assets.view',
+        'purchase-orders' => 'purchase-orders.view',
+        'quotations' => 'quotations.view',
+        'stock-adjustments' => 'stock-adjustments.view',
+        'stock-transfers' => 'stock-transfers.view',
+        'cash-drawers' => 'cash-drawer-sessions.view',
+        'employees' => 'employees.view',
+        'leave' => 'leave-requests.view',
+        'attendance' => 'attendance.view',
+        'contracts' => 'employee-contracts.view',
+        'dispatches' => 'dispatches.view',
+        'budget-vs-actual' => 'budget-periods.view',
+        'grants' => 'grants.view',
     ];
 
     /** Invoice statuses that count as revenue (raised and not withdrawn). */
@@ -51,6 +77,21 @@ class ReportsCenterService
             'payroll' => $this->payroll($companyId, $f),
             'audit' => $this->audit($companyId, $f),
             'general-ledger' => $this->generalLedger($companyId, $f),
+            'payment-requests' => $this->paymentRequests($companyId, $f),
+            'tax' => $this->tax($companyId, $f),
+            'assets' => $this->assets($companyId, $f),
+            'purchase-orders' => $this->purchaseOrders($companyId, $f),
+            'quotations' => $this->quotations($companyId, $f),
+            'stock-adjustments' => $this->stockAdjustments($companyId, $f),
+            'stock-transfers' => $this->stockTransfers($companyId, $f),
+            'cash-drawers' => $this->cashDrawers($companyId, $f),
+            'employees' => $this->employees($companyId, $f),
+            'leave' => $this->leave($companyId, $f),
+            'attendance' => $this->attendance($companyId, $f),
+            'contracts' => $this->contracts($companyId, $f),
+            'dispatches' => $this->dispatches($companyId, $f),
+            'budget-vs-actual' => $this->budgetVsActual($companyId, $f),
+            'grants' => $this->grants($companyId, $f),
             default => throw new InvalidArgumentException("Unknown report {$report}"),
         };
     }

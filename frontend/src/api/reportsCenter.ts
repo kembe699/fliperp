@@ -44,6 +44,8 @@ export interface CenterReport {
   rows: CenterRow[]
   totals: Record<string, string | number>
   kpis?: CenterKpi[]
+  /** A line about what the report covers (e.g. the budget period shown). */
+  note?: string
 }
 
 export interface CenterParams {
@@ -54,6 +56,8 @@ export interface CenterParams {
   source?: string
   status?: string
   account_type?: string
+  /** The one record the report is about (Budget vs Actual: the budget period). */
+  ref_id?: number
 }
 
 export async function fetchCenterReport(report: string, params: CenterParams): Promise<CenterReport> {
