@@ -24,6 +24,8 @@ export interface NavChild {
    *  always visible (no policy gate, e.g. Dashboard's own summary widgets
    *  are permission-gated per-widget rather than as a whole page). */
   requiredPermission?: string
+  /** One line shown under the label on the section landing page. */
+  description?: string
 }
 
 export interface NavItem {
@@ -66,11 +68,11 @@ export const navConfig: NavItem[] = [
     path: '/sales',
     icon: ShoppingCart,
     children: [
-      { label: 'POS', path: '/pos', requiredPermission: 'sales.create' },
-      { label: 'Receipts', path: '/receipts', requiredPermission: 'sales.view' },
-      { label: 'Invoices', path: '/invoices', requiredPermission: 'invoices.view' },
-      { label: 'Quotations', path: '/quotations', requiredPermission: 'quotations.view' },
-      { label: 'Customers', path: '/customers', requiredPermission: 'customers.view' },
+      { label: 'POS', path: '/pos', requiredPermission: 'sales.create', description: 'Ring up sales at the till' },
+      { label: 'Receipts', path: '/receipts', requiredPermission: 'sales.view', description: 'Completed till sales, voids and refunds' },
+      { label: 'Invoices', path: '/invoices', requiredPermission: 'invoices.view', description: 'Bill customers and record their payments' },
+      { label: 'Quotations', path: '/quotations', requiredPermission: 'quotations.view', description: 'Price offers to customers' },
+      { label: 'Customers', path: '/customers', requiredPermission: 'customers.view', description: 'Who you sell to, and their statements' },
     ],
   },
   {
@@ -78,11 +80,11 @@ export const navConfig: NavItem[] = [
     path: '/procurement',
     icon: Truck,
     children: [
-      { label: 'Suppliers', path: '/suppliers', requiredPermission: 'suppliers.view' },
-      { label: 'Requests for Quotation', path: '/rfqs', requiredPermission: 'purchase-orders.view' },
-      { label: 'Purchase Orders', path: '/purchase-orders', requiredPermission: 'purchase-orders.view' },
-      { label: 'Goods Received Notes', path: '/goods-received-notes', requiredPermission: 'goods-received-notes.view' },
-      { label: 'Supplier Bills', path: '/supplier-bills', requiredPermission: 'supplier-bills.view' },
+      { label: 'Suppliers', path: '/suppliers', requiredPermission: 'suppliers.view', description: 'Who you buy from, and their statements' },
+      { label: 'Requests for Quotation', path: '/rfqs', requiredPermission: 'purchase-orders.view', description: 'Ask suppliers for prices and compare quotes' },
+      { label: 'Purchase Orders', path: '/purchase-orders', requiredPermission: 'purchase-orders.view', description: 'Raise, submit and approve orders' },
+      { label: 'Goods Received Notes', path: '/goods-received-notes', requiredPermission: 'goods-received-notes.view', description: 'Record goods as they arrive' },
+      { label: 'Supplier Bills', path: '/supplier-bills', requiredPermission: 'supplier-bills.view', description: 'Bills from suppliers and their payments' },
     ],
   },
   {

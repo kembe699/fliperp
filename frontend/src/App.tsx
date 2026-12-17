@@ -17,6 +17,7 @@ import { PortalLeavePage } from '@/pages/portal/PortalLeavePage'
 import { DashboardPage } from '@/pages/DashboardPage'
 import { NotificationsPage } from '@/pages/NotificationsPage'
 import { ComingSoonPage } from '@/pages/ComingSoonPage'
+import { SectionLandingPage } from '@/pages/SectionLandingPage'
 
 import { CustomersListPage } from '@/pages/customers/CustomersListPage'
 import { CustomerStatementPage } from '@/pages/customers/CustomerStatementPage'
@@ -218,13 +219,19 @@ const IMPLEMENTED_PATHS = new Set([
   '/settings/support-tickets',
 ])
 
+// Sidebar sections without a page of their own (e.g. /procurement, linked from
+// the Dashboard) show a landing page with a card per screen in the section.
+const sectionLandingPaths = navConfig
+  .filter((item) => item.children?.length && !IMPLEMENTED_PATHS.has(item.path))
+  .map((item) => item.path)
+
 const placeholderRoutes: PlaceholderRoute[] = navConfig
   .filter((item) => item.path !== '/dashboard')
   .flatMap((item) => [
     { path: item.path, title: item.label },
     ...(item.children?.map((child) => ({ path: child.path, title: child.label, parent: item.label })) ?? []),
   ])
-  .filter((route) => !IMPLEMENTED_PATHS.has(route.path))
+  .filter((route) => !IMPLEMENTED_PATHS.has(route.path) && !sectionLandingPaths.includes(route.path))
 
 function App() {
   return (
@@ -383,6 +390,10 @@ function App() {
           <Route path="/settings/payment-approvals" element={<PaymentApprovalsSettingsPage />} />
           <Route path="/settings/payment-types" element={<PaymentTypesSettingsPage />} />
           <Route path="/settings/support-tickets" element={<SupportTicketsPage />} />
+
+          {sectionLandingPaths.map((path) => (
+            <Route key={path} path={path} element={<SectionLandingPage path={path} />} />
+          ))}
 
           {placeholderRoutes.map((route) => (
             <Route
