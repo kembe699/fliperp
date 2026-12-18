@@ -35,8 +35,22 @@ class ReportsCenterService
         'expiry', 'controlled-drugs', 'prescriptions', 'margins', 'dead-stock',
     ];
 
-    /** Reports only for companies with the Pharmacy module. */
-    public const PHARMACY_REPORTS = ['expiry', 'controlled-drugs', 'prescriptions', 'margins', 'dead-stock'];
+    /**
+     * The module(s) a report belongs to: a company sees it when at least one
+     * of them is switched on. Reports not listed (Business Overview, Audit
+     * Log) are for every company.
+     */
+    public const MODULES = [
+        'revenue-accounts' => ['accounting'], 'expense-accounts' => ['accounting'], 'general-ledger' => ['accounting'],
+        'tax' => ['accounting'], 'payment-requests' => ['accounting'],
+        'revenue' => ['sales'], 'collections' => ['sales'], 'quotations' => ['sales'], 'cash-drawers' => ['sales'],
+        'purchases' => ['procurement'], 'supplier-payments' => ['procurement'], 'purchase-orders' => ['procurement'],
+        'stock' => ['inventory'], 'stock-movements' => ['inventory'], 'stock-adjustments' => ['inventory'], 'stock-transfers' => ['inventory'],
+        'payroll' => ['hr'], 'employees' => ['hr'], 'leave' => ['hr'], 'attendance' => ['hr'], 'contracts' => ['hr'],
+        'assets' => ['assets'], 'dispatches' => ['logistics'],
+        'budget-vs-actual' => ['budgeting'], 'grants' => ['grants'],
+        'expiry' => ['pharmacy'], 'controlled-drugs' => ['pharmacy'], 'prescriptions' => ['pharmacy'], 'margins' => ['pharmacy'], 'dead-stock' => ['pharmacy'],
+    ];
 
     /**
      * Reports that also need the module's own view permission (on top of

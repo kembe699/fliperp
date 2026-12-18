@@ -163,3 +163,15 @@ it('audit log shows what an id names instead of the bare number, and only the co
         ->and($updated['payment_type_id']['from'])->toBe('Cash')
         ->and($updated['payment_type_id']['to'])->toBe($foreign->id);
 });
+
+it('only serves the reports of the modules the company has', function () {
+    $this->company->update(['enabled_modules' => ['sales', 'accounting']]);
+    $range = 'from=2026-01-01&to=2026-01-31';
+
+    foreach (['overview', 'audit', 'revenue', 'collections', 'general-ledger', 'tax'] as $report) {
+        $this->getJson("/api/v1/reports/center/{$report}?{$range}")->assertOk();
+    }
+    foreach (['payroll', 'stock', 'purchases', 'grants', 'assets', 'expiry'] as $report) {
+        $this->getJson("/api/v1/reports/center/{$report}?{$range}")->assertForbidden();
+    }
+});

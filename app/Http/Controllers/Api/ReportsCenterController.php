@@ -72,11 +72,15 @@ class ReportsCenterController extends Controller
         abort_unless(in_array($report, ReportsCenterService::REPORTS, true), 404, 'Unknown report');
         $needs = ReportsCenterService::PERMISSIONS[$report] ?? null;
         abort_if($needs && ! $request->user()->can($needs), 403, 'You do not have access to this report.');
-        abort_if(
-            in_array($report, ReportsCenterService::PHARMACY_REPORTS, true) && ! \App\Models\Company::find($request->user()->company_id)?->hasModule('pharmacy'),
-            403,
-            'This report is part of the Pharmacy module.',
-        );
+        $modules = ReportsCenterService::MODULES[$report] ?? [];
+        if ($modules) {
+            $company = \App\Models\Company::find($request->user()->company_id);
+            abort_unless(
+                $company && collect($modules)->contains(fn ($module) => $company->hasModule($module)),
+                403,
+                'This report belongs to a module that is not switched on for your company.',
+            );
+        }
 
         $filters = $request->validate([
             'from' => ['nullable', 'date'],

@@ -66,8 +66,6 @@ interface Base {
   icon: LucideIcon
   /** Permission needed to see it in the sidebar (reports.view when not set). */
   permission?: string
-  /** Only listed when the platform has switched this module on. */
-  module?: string
 }
 
 /** A report served by /reports/center/{report}: filters plus one table. */
@@ -237,24 +235,24 @@ export const CATALOG: CatalogEntry[] = [
   },
 
   {
-    kind: 'center', id: 'expiry', report: 'expiry', label: 'Stock Expiry', desc: 'Every batch with its expiry date, value at cost and days left', group: 'Pharmacy', icon: CalendarX, permission: 'products.view', module: 'pharmacy', noDates: true,
+    kind: 'center', id: 'expiry', report: 'expiry', label: 'Stock Expiry', desc: 'Every batch with its expiry date, value at cost and days left', group: 'Pharmacy', icon: CalendarX, permission: 'products.view', noDates: true,
     groupBy: [{ value: 'document', label: 'Every batch' }, { value: 'status', label: 'By status' }, { value: 'product', label: 'By medicine' }, { value: 'warehouse', label: 'By warehouse' }, { value: 'month', label: 'By expiry month' }],
     status: { label: 'Show', options: [{ value: 'expired', label: 'Expired' }, { value: 'expiring', label: 'Expiring within 90 days' }, { value: 'in_date', label: 'In date' }] },
   },
   {
-    kind: 'center', id: 'controlled-drugs', report: 'controlled-drugs', label: 'Controlled Drugs Register', desc: 'Every controlled medicine sold: patient, prescriber and prescription number', group: 'Pharmacy', icon: ShieldAlert, permission: 'sales.view', module: 'pharmacy',
+    kind: 'center', id: 'controlled-drugs', report: 'controlled-drugs', label: 'Controlled Drugs Register', desc: 'Every controlled medicine sold: patient, prescriber and prescription number', group: 'Pharmacy', icon: ShieldAlert, permission: 'sales.view',
     groupBy: [{ value: 'document', label: 'Every sale line' }, { value: 'product', label: 'By medicine' }, { value: 'prescriber', label: 'By prescriber' }, { value: 'patient', label: 'By patient' }, { value: 'staff', label: 'By staff member' }],
   },
   {
-    kind: 'center', id: 'prescriptions', report: 'prescriptions', label: 'Prescription Sales', desc: 'Prescription-only medicine sold, with the prescriber', group: 'Pharmacy', icon: Stethoscope, permission: 'sales.view', module: 'pharmacy',
+    kind: 'center', id: 'prescriptions', report: 'prescriptions', label: 'Prescription Sales', desc: 'Prescription-only medicine sold, with the prescriber', group: 'Pharmacy', icon: Stethoscope, permission: 'sales.view',
     groupBy: [{ value: 'document', label: 'Every sale line' }, { value: 'product', label: 'By medicine' }, { value: 'prescriber', label: 'By prescriber' }, { value: 'patient', label: 'By patient' }, { value: 'staff', label: 'By staff member' }],
   },
   {
-    kind: 'center', id: 'margins', report: 'margins', label: 'Margin per Medicine', desc: 'Sales, cost and profit per medicine, net of returns', group: 'Pharmacy', icon: BadgePercent, permission: 'sales.view', module: 'pharmacy',
+    kind: 'center', id: 'margins', report: 'margins', label: 'Margin per Medicine', desc: 'Sales, cost and profit per medicine, net of returns', group: 'Pharmacy', icon: BadgePercent, permission: 'sales.view',
     groupBy: [{ value: 'product', label: 'By medicine' }, { value: 'category', label: 'By category' }],
   },
   {
-    kind: 'center', id: 'dead-stock', report: 'dead-stock', label: 'Dead Stock', desc: 'Medicine in stock that did not sell in the period', group: 'Pharmacy', icon: PackageX, permission: 'products.view', module: 'pharmacy',
+    kind: 'center', id: 'dead-stock', report: 'dead-stock', label: 'Dead Stock', desc: 'Medicine in stock that did not sell in the period', group: 'Pharmacy', icon: PackageX, permission: 'products.view',
   },
 
   {
@@ -306,3 +304,27 @@ export const CATALOG: CatalogEntry[] = [
 ]
 
 export const findEntry = (id: string | undefined) => CATALOG.find((entry) => entry.id === id)
+
+/**
+ * The module(s) each report belongs to (same list as the server's
+ * ReportsCenterService::MODULES): it is listed when at least one is switched
+ * on for the company. Reports not listed are for every company.
+ */
+const ENTRY_MODULES: Record<string, string[]> = {
+  'general-ledger': ['accounting'], 'trial-balance': ['accounting'], 'profit-and-loss': ['accounting'], 'balance-sheet': ['accounting'],
+  'cash-flow': ['accounting'], tax: ['accounting'], 'revenue-accounts': ['accounting'], 'expense-accounts': ['accounting'], 'payment-requests': ['accounting'],
+  receivables: ['sales'], revenue: ['sales'], collections: ['sales'], quotations: ['sales'], 'shift-report': ['sales'], 'cash-drawers': ['sales'],
+  payables: ['procurement'], 'purchase-orders': ['procurement'], purchases: ['procurement'], 'supplier-payments': ['procurement'],
+  stock: ['inventory'], 'stock-movements': ['inventory'], 'stock-adjustments': ['inventory'], 'stock-transfers': ['inventory'],
+  payroll: ['hr'], employees: ['hr'], leave: ['hr'], attendance: ['hr'], contracts: ['hr'],
+  assets: ['assets'], dispatches: ['logistics'],
+  'budget-vs-actual': ['budgeting'], grants: ['grants'], 'sof-report': ['grants'],
+  'crm-reports': ['crm'],
+  expiry: ['pharmacy'], 'controlled-drugs': ['pharmacy'], prescriptions: ['pharmacy'], margins: ['pharmacy'], 'dead-stock': ['pharmacy'],
+}
+
+/** Whether the company's modules include this report. */
+export function entryEnabled(entry: CatalogEntry, hasModule: (key: string) => boolean): boolean {
+  const modules = ENTRY_MODULES[entry.id]
+  return !modules || modules.some(hasModule)
+}

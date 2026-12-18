@@ -8,7 +8,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { useModules } from '@/hooks/use-modules'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { CATALOG, GROUPS, findEntry } from './catalog'
+import { CATALOG, GROUPS, entryEnabled, findEntry } from './catalog'
 import { BrandLogo } from '@/components/brand/BrandLogo'
 
 /**
@@ -28,7 +28,7 @@ export function ReportsCenterLayout() {
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return CATALOG.filter((entry) => can(entry.permission ?? 'reports.view') && (!entry.module || hasModule(entry.module)))
+    return CATALOG.filter((entry) => can(entry.permission ?? 'reports.view') && entryEnabled(entry, hasModule))
       .filter((entry) => !term || entry.label.toLowerCase().includes(term) || entry.desc.toLowerCase().includes(term))
     // can() reads `permissions`, which is the dependency that matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps

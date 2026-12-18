@@ -17,7 +17,8 @@ import { ExportMenu } from '@/components/shared/ExportMenu'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { findEntry, type CenterEntry } from './catalog'
+import { entryEnabled, findEntry, type CenterEntry } from './catalog'
+import { useModules } from '@/hooks/use-modules'
 import { AccountingPeriodSelect } from '@/components/shared/AccountingPeriodSelect'
 
 const ALL = '__all'
@@ -73,8 +74,10 @@ export function CenterReportPage() {
   const { reportId = 'overview' } = useParams()
   const entry = findEntry(reportId)
   const { can } = usePermissions()
+  const { hasModule } = useModules()
 
-  if (!entry) return <Navigate to="/reports-center/overview" replace />
+  // Unknown, or part of a module the company doesn't have.
+  if (!entry || !entryEnabled(entry, hasModule)) return <Navigate to="/reports-center/overview" replace />
   if (!can(entry.permission ?? 'reports.view')) return <p className="text-sm text-muted-foreground">You don't have access to this report.</p>
   if (entry.kind === 'page') {
     const Page = entry.component
