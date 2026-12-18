@@ -122,3 +122,36 @@ it('blocks a company_admin from renaming or deleting a shared system role', func
     $this->deleteJson("/api/v1/roles/{$cashierRole->id}")->assertStatus(422);
     $this->assertDatabaseHas('roles', ['id' => $cashierRole->id, 'name' => 'cashier']);
 });
+
+it('hides platform_admin from a client company and refuses to assign it', function () {
+    $platformAdmin = Role::firstOrCreate(['name' => 'platform_admin', 'guard_name' => 'web']);
+
+    $names = collect($this->getJson('/api/v1/roles?per_page=100')->assertOk()->json('data'))->pluck('name');
+    expect($names)->not->toContain('platform_admin');
+
+    $this->getJson("/api/v1/roles/{$platformAdmin->id}")->assertStatus(422);
+
+    $this->postJson('/api/v1/users', [
+        'name' => 'Sneaky', 'email' => 'sneaky@example.test', 'password' => 'Password123',
+        'roles' => ['platform_admin'],
+    ])->assertStatus(422)->assertJsonValidationErrors('roles.0');
+
+    $staff = createUserWithRole('company_admin', $this->company, $this->branch);
+    $this->putJson("/api/v1/users/{$staff->id}", ['roles' => ['platform_admin']])
+        ->assertStatus(422)->assertJsonValidationErrors('roles.0');
+    expect($staff->fresh()->hasRole('platform_admin'))->toBeFalse();
+});
+
+it('still shows and assigns platform_admin within the platform company', function () {
+    Role::firstOrCreate(['name' => 'platform_admin', 'guard_name' => 'web']);
+    [$platform, $hq] = createCompanyWithMainBranch(['is_platform' => true]);
+    Sanctum::actingAs(createUserWithRole('company_admin', $platform, $hq), ['*']);
+
+    $names = collect($this->getJson('/api/v1/roles?per_page=100')->assertOk()->json('data'))->pluck('name');
+    expect($names)->toContain('platform_admin');
+
+    $this->postJson('/api/v1/users', [
+        'name' => 'Ops', 'email' => 'ops@example.test', 'password' => 'Password123',
+        'roles' => ['platform_admin'],
+    ])->assertCreated();
+});

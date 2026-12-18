@@ -13,6 +13,28 @@ use Spatie\Permission\Models\Role as SpatieRole;
  */
 class Role extends SpatieRole
 {
+    /**
+     * System roles only the platform company (Nile Hive, companies.is_platform)
+     * may see or hand out: platform_admin carries platform-wide permissions,
+     * so a client company must never be able to grant it to its own staff.
+     */
+    public const PLATFORM_ONLY = ['platform_admin'];
+
+    /** Whether a user of $companyId may see and assign this role. */
+    public static function platformOnlyHiddenFor(?int $companyId): bool
+    {
+        if ($companyId === null) {
+            return false; // platform super_admin (no company) sees every role
+        }
+
+        return ! Company::whereKey($companyId)->where('is_platform', true)->exists();
+    }
+
+    public function isPlatformOnly(): bool
+    {
+        return in_array($this->name, self::PLATFORM_ONLY, true);
+    }
+
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);

@@ -40,13 +40,19 @@ class RoleService
                 ! $this->isPlatformSuperAdmin(),
                 fn ($query) => $query->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $user->company_id)),
             )
+            ->when(
+                Role::platformOnlyHiddenFor($user->company_id),
+                fn ($query) => $query->whereNotIn('name', Role::PLATFORM_ONLY),
+            )
             ->latest()
             ->paginate($perPage);
     }
 
     public function find(Role $role): Role
     {
-        if (! $this->isPlatformSuperAdmin() && ! $role->isSystemRole() && $role->company_id !== Auth::user()->company_id) {
+        $hiddenPlatformRole = $role->isPlatformOnly() && Role::platformOnlyHiddenFor(Auth::user()->company_id);
+
+        if ($hiddenPlatformRole || (! $this->isPlatformSuperAdmin() && ! $role->isSystemRole() && $role->company_id !== Auth::user()->company_id)) {
             throw ValidationException::withMessages([
                 'role' => ['This role does not belong to your company.'],
             ]);
