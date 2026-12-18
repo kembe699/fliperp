@@ -35,6 +35,20 @@ class UpdateProductRequest extends FormRequest
             'is_active' => ['nullable', 'boolean'],
             'image_url' => ['nullable', 'string', 'max:2048'],
             'track_inventory' => ['nullable', 'boolean'],
+            'generic_name' => ['nullable', 'string', 'max:255'],
+            'strength' => ['nullable', 'string', 'max:100'],
+            'dosage_form' => ['nullable', 'string', 'max:100'],
+            'manufacturer' => ['nullable', 'string', 'max:255'],
+            'requires_prescription' => ['nullable', 'boolean'],
+            'is_controlled' => ['nullable', 'boolean'],
+            'track_batches' => ['nullable', 'boolean'],
+            'default_dosage' => ['nullable', 'string', 'max:500'],
+            // Pack sizes. The full list is sent each time: missing ones are removed.
+            'units' => ['sometimes', 'array', 'max:10'],
+            'units.*.name' => ['required', 'string', 'max:100', 'distinct'],
+            'units.*.factor' => ['required', 'numeric', 'gt:0', 'max:1000000'],
+            'units.*.selling_price' => ['required', 'numeric', 'min:0'],
+            'units.*.barcode' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

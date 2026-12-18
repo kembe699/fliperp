@@ -44,6 +44,7 @@ class SystemAccountService
         'cost_of_sales' => ['code' => '5300', 'label' => 'Cost of sales (when a category names none)', 'create' => false],
         'cash_short_over' => ['code' => '5400', 'label' => 'Cash short / over', 'create' => false],
         'fx_gain' => ['code' => '5500', 'label' => 'Realised exchange gain', 'create' => true, 'name' => 'Realised FX Gain/Loss', 'type' => 'expense'],
+        'stock_write_off' => ['code' => '5600', 'label' => 'Expired and damaged stock written off', 'create' => true, 'name' => 'Expired & Damaged Stock', 'type' => 'expense'],
         'fx_loss' => ['code' => '5500', 'label' => 'Realised exchange loss', 'create' => true, 'name' => 'Realised FX Gain/Loss', 'type' => 'expense'],
     ];
 

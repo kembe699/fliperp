@@ -20,6 +20,7 @@ class StockMovement extends TenantModel
         'product_id',
         'product_variant_id',
         'warehouse_id',
+        'stock_batch_id',
         'movement_type',
         'quantity',
         'reference_type',

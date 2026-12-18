@@ -2,6 +2,11 @@ import type { ComponentType } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import {
   Activity,
+  BadgePercent,
+  CalendarX,
+  PackageX,
+  ShieldAlert,
+  Stethoscope,
   ArrowLeftRight,
   BookOpen,
   Boxes,
@@ -61,6 +66,8 @@ interface Base {
   icon: LucideIcon
   /** Permission needed to see it in the sidebar (reports.view when not set). */
   permission?: string
+  /** Only listed when the platform has switched this module on. */
+  module?: string
 }
 
 /** A report served by /reports/center/{report}: filters plus one table. */
@@ -88,7 +95,7 @@ export interface PageEntry extends Base {
 export type CatalogEntry = CenterEntry | PageEntry
 
 export const GROUPS = [
-  'Overview', 'Accounting', 'Revenue & Sales', 'Expenses & Purchases', 'Budgets & Grants', 'Inventory', 'Assets & Logistics', 'Human Resources', 'CRM', 'Administration',
+  'Overview', 'Accounting', 'Revenue & Sales', 'Expenses & Purchases', 'Budgets & Grants', 'Inventory', 'Pharmacy', 'Assets & Logistics', 'Human Resources', 'CRM', 'Administration',
 ]
 
 const SOURCES: Option[] = [
@@ -227,6 +234,27 @@ export const CATALOG: CatalogEntry[] = [
     kind: 'center', id: 'stock-transfers', report: 'stock-transfers', label: 'Stock Transfers', desc: 'Stock moved between warehouses, at cost', group: 'Inventory', icon: ArrowLeftRight, permission: 'stock-transfers.view',
     groupBy: [{ value: 'route', label: 'By route (from → to)' }, { value: 'product', label: 'By product' }, { value: 'status', label: 'By status' }, { value: 'document', label: 'Every line' }],
     status: { label: 'Status', options: [{ value: 'pending', label: 'Pending' }, { value: 'in_transit', label: 'In transit' }, { value: 'completed', label: 'Completed' }, { value: 'cancelled', label: 'Cancelled' }] },
+  },
+
+  {
+    kind: 'center', id: 'expiry', report: 'expiry', label: 'Stock Expiry', desc: 'Every batch with its expiry date, value at cost and days left', group: 'Pharmacy', icon: CalendarX, permission: 'products.view', module: 'pharmacy', noDates: true,
+    groupBy: [{ value: 'document', label: 'Every batch' }, { value: 'status', label: 'By status' }, { value: 'product', label: 'By medicine' }, { value: 'warehouse', label: 'By warehouse' }, { value: 'month', label: 'By expiry month' }],
+    status: { label: 'Show', options: [{ value: 'expired', label: 'Expired' }, { value: 'expiring', label: 'Expiring within 90 days' }, { value: 'in_date', label: 'In date' }] },
+  },
+  {
+    kind: 'center', id: 'controlled-drugs', report: 'controlled-drugs', label: 'Controlled Drugs Register', desc: 'Every controlled medicine sold: patient, prescriber and prescription number', group: 'Pharmacy', icon: ShieldAlert, permission: 'sales.view', module: 'pharmacy',
+    groupBy: [{ value: 'document', label: 'Every sale line' }, { value: 'product', label: 'By medicine' }, { value: 'prescriber', label: 'By prescriber' }, { value: 'patient', label: 'By patient' }, { value: 'staff', label: 'By staff member' }],
+  },
+  {
+    kind: 'center', id: 'prescriptions', report: 'prescriptions', label: 'Prescription Sales', desc: 'Prescription-only medicine sold, with the prescriber', group: 'Pharmacy', icon: Stethoscope, permission: 'sales.view', module: 'pharmacy',
+    groupBy: [{ value: 'document', label: 'Every sale line' }, { value: 'product', label: 'By medicine' }, { value: 'prescriber', label: 'By prescriber' }, { value: 'patient', label: 'By patient' }, { value: 'staff', label: 'By staff member' }],
+  },
+  {
+    kind: 'center', id: 'margins', report: 'margins', label: 'Margin per Medicine', desc: 'Sales, cost and profit per medicine, net of returns', group: 'Pharmacy', icon: BadgePercent, permission: 'sales.view', module: 'pharmacy',
+    groupBy: [{ value: 'product', label: 'By medicine' }, { value: 'category', label: 'By category' }],
+  },
+  {
+    kind: 'center', id: 'dead-stock', report: 'dead-stock', label: 'Dead Stock', desc: 'Medicine in stock that did not sell in the period', group: 'Pharmacy', icon: PackageX, permission: 'products.view', module: 'pharmacy',
   },
 
   {

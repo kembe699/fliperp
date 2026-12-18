@@ -76,7 +76,12 @@ class CashDrawerService
             ->whereHas('paymentType', fn ($query) => $query->where('type', 'cash'))
             ->sum('amount');
 
-        return round((float) $session->opening_float + $cashCollected, 2);
+        // Cash refunded at this till for returned items left the drawer.
+        $cashRefunded = (float) \App\Models\SaleReturn::query()
+            ->where('cash_drawer_session_id', $session->id)
+            ->sum('refund_amount');
+
+        return round((float) $session->opening_float + $cashCollected - $cashRefunded, 2);
     }
 
     public function open(array $data): CashDrawerSession

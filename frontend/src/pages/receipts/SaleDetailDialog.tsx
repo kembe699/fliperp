@@ -1,4 +1,7 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { FileText, Printer, Undo2 } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { fetchSale } from '@/api/sales'
 import { fetchActiveProducts } from '@/api/products'
@@ -7,6 +10,12 @@ import { fetchUsers } from '@/api/settings'
 import { fetchPaymentTypes } from '@/api/pos'
 import { formatCurrency } from '@/lib/currency'
 import { formatDate } from '@/lib/format'
+import { printPdf } from '@/lib/pdf-print'
+import { openPrescription } from '@/api/pharmacy'
+import { usePermissions } from '@/hooks/use-permissions'
+import { useModules } from '@/hooks/use-modules'
+import { SaleReturnDialog } from '@/pages/receipts/SaleReturnDialog'
+import { Button } from '@/components/ui/button'
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FlipLoaderBlock } from '@/components/brand/FlipLoader'
@@ -27,8 +36,15 @@ export function SaleDetailDialog({ saleId, onOpenChange }: SaleDetailDialogProps
   const customerName = (id: number | null) => (id ? customersPage?.data.find((c) => c.id === id)?.name ?? `#${id}` : 'Walk-in Customer')
   const cashierName = (id: number) => usersPage?.data.find((u) => u.id === id)?.name ?? `#${id}`
   const paymentTypeName = (id: number) => paymentTypes?.find((t) => t.id === id)?.name ?? `#${id}`
+  const { can } = usePermissions()
+  const { hasModule } = useModules()
+  const pharmacy = hasModule('pharmacy')
+  const [returnOpen, setReturnOpen] = useState(false)
+  const fullyPaid = !!sale && Number(sale.balance_due) <= 0.001
+  const canReturn = !!sale && sale.status === 'completed' && fullyPaid && can('sales.refund') && sale.items.some((i) => Number(i.quantity) > Number(i.returned_quantity ?? 0))
 
   return (
+    <>
     <Dialog open={!!saleId} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
@@ -58,6 +74,25 @@ export function SaleDetailDialog({ saleId, onOpenChange }: SaleDetailDialogProps
               </div>
             </div>
 
+            {pharmacy && (sale.patient_name || sale.prescriber_name || sale.prescription_number) && (
+              <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase text-muted-foreground">Patient</p>
+                  <p className="text-foreground">
+                    {sale.patient_name ?? '—'}
+                    {sale.patient_age ? `, ${sale.patient_age}` : ''}
+                  </p>
+                  {sale.patient_phone && <p className="text-xs text-muted-foreground">{sale.patient_phone}</p>}
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase text-muted-foreground">Prescription</p>
+                  <p className="text-foreground">{sale.prescriber_name ?? '—'}</p>
+                  {sale.prescription_number && <p className="text-xs text-muted-foreground">No. {sale.prescription_number}</p>}
+                  {sale.insurance_member_number && <p className="text-xs text-muted-foreground">Insurance {sale.insurance_member_number}</p>}
+                </div>
+              </div>
+            )}
+
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -70,8 +105,14 @@ export function SaleDetailDialog({ saleId, onOpenChange }: SaleDetailDialogProps
               <tbody>
                 {sale.items.map((item) => (
                   <tr key={item.id} className="border-b border-border last:border-b-0">
-                    <td className="py-1.5 text-foreground">{productName(item.product_id)}</td>
-                    <td className="py-1.5 text-right text-foreground">{Number(item.quantity)}</td>
+                    <td className="py-1.5 text-foreground">
+                      {productName(item.product_id)}
+                      {item.dosage_instructions && <p className="text-xs text-muted-foreground">{item.dosage_instructions}</p>}
+                    </td>
+                    <td className="py-1.5 text-right text-foreground">
+                      {Number(item.quantity)} {item.unit_name ?? ''}
+                      {Number(item.returned_quantity ?? 0) > 0 && <p className="text-xs text-danger">{Number(item.returned_quantity)} returned</p>}
+                    </td>
                     <td className="py-1.5 text-right text-foreground">{formatCurrency(item.unit_price)}</td>
                     <td className="py-1.5 text-right font-medium text-foreground">{formatCurrency(item.line_total)}</td>
                   </tr>
@@ -102,6 +143,10 @@ export function SaleDetailDialog({ saleId, onOpenChange }: SaleDetailDialogProps
               </div>
             </div>
 
+            {Number(sale.refunded_amount ?? 0) > 0 && (
+              <p className="text-right text-sm text-danger">Refunded {formatCurrency(Number(sale.refunded_amount))}</p>
+            )}
+
             <div>
               <p className="mb-1.5 text-xs font-semibold uppercase text-muted-foreground">Payments</p>
               {sale.payments.length === 0 ? (
@@ -117,9 +162,34 @@ export function SaleDetailDialog({ saleId, onOpenChange }: SaleDetailDialogProps
                 </div>
               )}
             </div>
+
+            {(canReturn || pharmacy) && (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
+                {pharmacy && sale.has_prescription_file && (
+                  <Button variant="outline" size="sm" onClick={() => openPrescription(sale.id).catch(() => toast.error('Could not open the prescription.'))}>
+                    <FileText className="h-4 w-4" />
+                    Prescription
+                  </Button>
+                )}
+                {pharmacy && sale.status !== 'held' && (
+                  <Button variant="outline" size="sm" onClick={() => printPdf(`/sales/${sale.id}/labels`).catch(() => toast.error('Could not print the labels.'))}>
+                    <Printer className="h-4 w-4" />
+                    Dosage labels
+                  </Button>
+                )}
+                {canReturn && (
+                  <Button variant="outline" size="sm" onClick={() => setReturnOpen(true)}>
+                    <Undo2 className="h-4 w-4" />
+                    Return items
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </DialogContent>
     </Dialog>
+    <SaleReturnDialog sale={returnOpen ? (sale ?? null) : null} productName={productName} onOpenChange={setReturnOpen} />
+    </>
   )
 }

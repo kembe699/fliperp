@@ -1,6 +1,7 @@
 import { PageHeader } from '@/components/layout/PageHeader'
 import { QuickActionCard } from '@/components/shared/QuickActionCard'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useModules } from '@/hooks/use-modules'
 import { navConfig } from '@/nav/nav-config'
 
 /**
@@ -10,10 +11,11 @@ import { navConfig } from '@/nav/nav-config'
  */
 export function SectionLandingPage({ path }: { path: string }) {
   const { can } = usePermissions()
+  const { hasModule } = useModules()
   const section = navConfig.find((item) => item.path === path)
   if (!section) return null
 
-  const children = (section.children ?? []).filter((child) => !child.requiredPermission || can(child.requiredPermission))
+  const children = (section.children ?? []).filter((child) => (!child.requiredPermission || can(child.requiredPermission)) && (!child.requiredModule || hasModule(child.requiredModule)))
 
   return (
     <div>

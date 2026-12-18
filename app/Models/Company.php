@@ -84,6 +84,11 @@ class Company extends Model
         return Modules::enabledFor($this->enabled_modules);
     }
 
+    public function hasModule(string $module): bool
+    {
+        return in_array($module, $this->enabledModules(), true);
+    }
+
     protected static function booted(): void
     {
         static::creating(function (Company $company) {

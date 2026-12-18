@@ -47,10 +47,12 @@ export function PaymentDialog({ open, onOpenChange, totalDue, paymentTypes: allP
     .filter((t) => t.is_active !== false)
     .sort((a, b) => (ORDER[a.type] ?? 5) - (ORDER[b.type] ?? 5))
   const [rows, setRows] = useState<PaymentRow[]>([])
+  const [cashReceived, setCashReceived] = useState('')
 
   useEffect(() => {
     if (open) {
       setRows([{ key: crypto.randomUUID(), paymentTypeId: defaultPaymentTypeId(paymentTypes), amount: totalDue.toFixed(2) }])
+      setCashReceived('')
     }
     // paymentTypes is derived from allPaymentTypes on every render; depend on the source.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,6 +60,11 @@ export function PaymentDialog({ open, onOpenChange, totalDue, paymentTypes: allP
 
   const paidSoFar = round2(rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0))
   const remaining = round2(totalDue - paidSoFar)
+  // Cash handed over vs. the cash part of the payment: the change to give back.
+  const cashTypeIds = new Set(paymentTypes.filter((t) => t.type === 'cash').map((t) => t.id))
+  const cashDue = round2(rows.filter((row) => row.paymentTypeId && cashTypeIds.has(row.paymentTypeId)).reduce((sum, row) => sum + (Number(row.amount) || 0), 0))
+  const received = Number(cashReceived) || 0
+  const change = round2(received - cashDue)
   const canComplete = rows.every((row) => row.paymentTypeId && Number(row.amount) > 0) && (allowPartial ? paidSoFar > 0 : remaining === 0)
 
   const addRow = () => {
@@ -153,6 +160,34 @@ export function PaymentDialog({ open, onOpenChange, totalDue, paymentTypes: allP
             Add split payment
           </Button>
         </div>
+
+        {cashDue > 0 && (
+          <div className="rounded-xl border border-border p-4">
+            <div className="grid grid-cols-2 items-end gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="cash-received">Cash received</Label>
+                <Input
+                  id="cash-received"
+                  type="number"
+                  inputMode="decimal"
+                  step="0.01"
+                  min="0"
+                  placeholder={cashDue.toFixed(2)}
+                  className="h-11 text-base tabular-nums"
+                  value={cashReceived}
+                  onChange={(event) => setCashReceived(event.target.value)}
+                />
+              </div>
+              <div className="rounded-lg bg-muted/50 px-3 py-2 text-right">
+                <p className="text-xs text-muted-foreground">Change to give</p>
+                <p className={cn('text-xl font-bold tabular-nums', cashReceived && change < 0 ? 'text-danger' : 'text-success')}>
+                  {cashReceived ? formatCurrency(Math.max(change, 0)) : '—'}
+                </p>
+              </div>
+            </div>
+            {cashReceived && change < 0 && <p className="mt-2 text-xs text-danger">{formatCurrency(-change)} short of the cash amount.</p>}
+          </div>
+        )}
 
         <div className="space-y-2 rounded-xl bg-muted/50 px-5 py-4 text-sm">
           <div className="flex items-center justify-between">

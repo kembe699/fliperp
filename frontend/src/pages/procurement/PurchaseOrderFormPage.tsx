@@ -46,7 +46,7 @@ export function PurchaseOrderFormPage() {
   const { data: branches } = useQuery({ queryKey: ['branches'], queryFn: fetchBranches })
   const { can } = usePermissions()
   // Every active item, not just the first page, so nothing already set up looks missing.
-  const { data: products } = useQuery({ queryKey: ['products-all', 'purchasing'], queryFn: () => fetchActiveProducts({ per_page: 2000 }) })
+  const { data: products } = useQuery({ queryKey: ['products-all', 'purchasing'], queryFn: () => fetchActiveProducts() })
   // The line a new item is being created for, and what was typed when the item wasn't found.
   const [creatingItem, setCreatingItem] = useState<{ rowKey: string; name: string } | null>(null)
 

@@ -238,7 +238,7 @@ export interface StockAdjustmentInput {
   warehouse_id: number
   reference_number: string
   reason?: string
-  items: { product_id: number; product_variant_id?: number | null; counted_quantity: number }[]
+  items: { product_id: number; product_variant_id?: number | null; counted_quantity: number; batch_number?: string | null; expiry_date?: string | null }[]
 }
 
 export async function createStockAdjustment(values: StockAdjustmentInput): Promise<StockAdjustment> {

@@ -15,6 +15,8 @@ class StockAdjustmentItemResource extends JsonResource
             'product_variant_id' => $this->product_variant_id,
             'system_quantity' => (float) $this->system_quantity,
             'counted_quantity' => (float) $this->counted_quantity,
+            'batch_number' => $this->batch_number,
+            'expiry_date' => $this->expiry_date?->toDateString(),
             'variance' => (float) $this->variance,
         ];
     }

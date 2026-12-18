@@ -27,6 +27,8 @@ class StoreStockAdjustmentRequest extends FormRequest
             'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('company_id', $companyId)],
             'items.*.product_variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
             'items.*.counted_quantity' => ['required', 'numeric', 'min:0'],
+            'items.*.batch_number' => ['nullable', 'string', 'max:100'],
+            'items.*.expiry_date' => ['nullable', 'date'],
         ];
     }
 }

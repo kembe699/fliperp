@@ -57,6 +57,7 @@ import { StockTransfersListPage } from '@/pages/inventory/StockTransfersListPage
 import { StockTransferDetailPage } from '@/pages/inventory/StockTransferDetailPage'
 import { StockAdjustmentsListPage } from '@/pages/inventory/StockAdjustmentsListPage'
 import { StockAdjustmentDetailPage } from '@/pages/inventory/StockAdjustmentDetailPage'
+import { ExpiryBatchesPage } from '@/pages/pharmacy/ExpiryBatchesPage'
 
 import { SuppliersListPage } from '@/pages/procurement/SuppliersListPage'
 import { SupplierStatementPage } from '@/pages/procurement/SupplierStatementPage'
@@ -174,6 +175,7 @@ const IMPLEMENTED_PATHS = new Set([
   '/warehouses',
   '/stock-transfers',
   '/stock-adjustments',
+  '/pharmacy/expiry',
   '/suppliers',
   '/purchase-orders',
   '/rfqs',
@@ -311,6 +313,7 @@ function App() {
           <Route path="/stock-transfers/:id" element={<StockTransferDetailPage />} />
           <Route path="/stock-adjustments" element={<StockAdjustmentsListPage />} />
           <Route path="/stock-adjustments/:id" element={<StockAdjustmentDetailPage />} />
+          <Route path="/pharmacy/expiry" element={<ExpiryBatchesPage />} />
 
           <Route path="/suppliers" element={<SuppliersListPage />} />
           <Route path="/suppliers/:id/statement" element={<SupplierStatementPage />} />

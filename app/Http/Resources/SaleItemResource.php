@@ -19,6 +19,11 @@ class SaleItemResource extends JsonResource
             'tax_rate_id' => $this->tax_rate_id,
             'discount_amount' => (float) $this->discount_amount,
             'line_total' => (float) $this->line_total,
+            'product_unit_id' => $this->product_unit_id,
+            'unit_name' => $this->unit_name,
+            'unit_factor' => (float) ($this->unit_factor ?? 1),
+            'dosage_instructions' => $this->dosage_instructions,
+            'returned_quantity' => (float) $this->returned_quantity,
         ];
     }
 }

@@ -7,6 +7,7 @@ import { useAuthStore } from '@/lib/auth-store'
 import { useUiStore } from '@/lib/ui-store'
 import { logout as logoutRequest } from '@/api/auth'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useModules } from '@/hooks/use-modules'
 import { navConfig } from '@/nav/nav-config'
 import { ContactSupportModal } from '@/components/support/ContactSupportModal'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -35,6 +36,7 @@ export function AppSidebar() {
   const company = useAuthStore((state) => state.company)
   const clearAuth = useAuthStore((state) => state.clearAuth)
   const { can } = usePermissions()
+  const { hasModule, enabledModules } = useModules()
   const mobileOpen = useUiStore((state) => state.mobileNavOpen)
   const setMobileOpen = useUiStore((state) => state.setMobileNavOpen)
 
@@ -54,14 +56,17 @@ export function AppSidebar() {
   const visibleNavConfig = useMemo(() => {
     return navConfig
       .map((item) => {
-        const visibleChildren = item.children?.filter((child) => !child.requiredPermission || can(child.requiredPermission))
+        const visibleChildren = item.children?.filter(
+          (child) => (!child.requiredPermission || can(child.requiredPermission)) && (!child.requiredModule || hasModule(child.requiredModule)),
+        )
         if (item.children) {
           return visibleChildren && visibleChildren.length > 0 ? { ...item, children: visibleChildren } : null
         }
         return !item.requiredPermission || can(item.requiredPermission) ? item : null
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
-  }, [can])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hasModule follows enabledModules
+  }, [can, enabledModules])
 
   const activeParentLabel = useMemo(() => {
     return visibleNavConfig.find((item) => item.children?.some((child) => location.pathname.startsWith(child.path)))?.label

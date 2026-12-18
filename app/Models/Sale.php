@@ -28,6 +28,14 @@ class Sale extends TenantModel
         'served_by',
         'sale_date',
         'journal_entry_id',
+        'patient_name',
+        'patient_phone',
+        'patient_age',
+        'prescriber_name',
+        'prescription_number',
+        'prescription_path',
+        'insurance_member_number',
+        'refunded_amount',
     ];
 
     protected function casts(): array
@@ -38,6 +46,7 @@ class Sale extends TenantModel
             'discount_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'amount_paid' => 'decimal:2',
+            'refunded_amount' => 'decimal:2',
             'sale_date' => 'date',
         ];
     }
@@ -85,5 +94,10 @@ class Sale extends TenantModel
     public function payments(): HasMany
     {
         return $this->hasMany(SalePayment::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SaleReturn::class);
     }
 }

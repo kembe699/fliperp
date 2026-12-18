@@ -254,7 +254,7 @@
                         @endif
                     </td>
                     <td>{{ rtrim(rtrim(number_format((float) $item->quantity, 2), '0'), '.') }}</td>
-                    <td class="unit-col">PCE</td>
+                    <td class="unit-col">{{ $item->unit_name ? \Illuminate\Support\Str::upper(\Illuminate\Support\Str::limit($item->unit_name, 5, '')) : 'PCE' }}</td>
                     <td>{{ number_format((float) $item->unit_price, 2) }}</td>
                     <td>{{ number_format((float) $item->line_total, 2) }}</td>
                 </tr>

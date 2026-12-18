@@ -96,6 +96,8 @@ export interface GrnItem {
   quantity_received: number
   unit_cost: number
   condition: GrnItemCondition
+  batch_number?: string | null
+  expiry_date?: string | null
 }
 
 export interface GoodsReceivedNote {

@@ -15,6 +15,8 @@ class GrnItem extends Model
         'quantity_received',
         'unit_cost',
         'condition',
+        'batch_number',
+        'expiry_date',
     ];
 
     protected function casts(): array
@@ -22,6 +24,7 @@ class GrnItem extends Model
         return [
             'quantity_received' => 'decimal:2',
             'unit_cost' => 'decimal:2',
+            'expiry_date' => 'date',
         ];
     }
 

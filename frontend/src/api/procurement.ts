@@ -138,6 +138,9 @@ export interface GrnInput {
     quantity_received: number
     unit_cost: number
     condition: GrnItemCondition
+    /** Pharmacy: required for products that track batches. */
+    batch_number?: string | null
+    expiry_date?: string | null
   }[]
 }
 

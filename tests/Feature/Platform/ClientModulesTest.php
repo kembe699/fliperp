@@ -18,7 +18,8 @@ it('gives a client every module until the platform says otherwise', function () 
 
     $data = $this->getJson("/api/v1/platform-admin/clients/{$this->client->id}")->assertOk()->json('data');
 
-    expect($data['company']['enabled_modules'])->toBe(Modules::keys())
+    // Opt-in modules (Pharmacy) stay off until the platform switches them on.
+    expect($data['company']['enabled_modules'])->toBe(array_values(array_diff(Modules::keys(), Modules::OPT_IN)))
         ->and(collect($data['modules'])->pluck('key')->all())->toBe(Modules::keys());
 
     Sanctum::actingAs($this->clientAdmin, ['*']);

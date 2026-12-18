@@ -17,6 +17,8 @@ class GrnItemResource extends JsonResource
             'quantity_received' => (float) $this->quantity_received,
             'unit_cost' => (float) $this->unit_cost,
             'condition' => $this->condition,
+            'batch_number' => $this->batch_number,
+            'expiry_date' => $this->expiry_date?->toDateString(),
         ];
     }
 }

@@ -18,6 +18,8 @@ interface Row {
   key: string
   product_id: number | null
   counted_quantity: number
+  batch_number: string
+  expiry_date: string
 }
 
 export function StockAdjustmentFormDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -41,14 +43,14 @@ export function StockAdjustmentFormDialog({ open, onOpenChange }: { open: boolea
       setWarehouseId('')
       setReferenceNumber('')
       setReason('')
-      setRows([{ key: crypto.randomUUID(), product_id: null, counted_quantity: 0 }])
+      setRows([{ key: crypto.randomUUID(), product_id: null, counted_quantity: 0, batch_number: '', expiry_date: '' }])
     }
   }, [open])
 
   const systemQuantity = (productId: number | null) =>
     productId ? (stockLevels?.find((level) => level.product_id === productId)?.quantity_on_hand ?? 0) : 0
 
-  const addRow = () => setRows((prev) => [...prev, { key: crypto.randomUUID(), product_id: null, counted_quantity: 0 }])
+  const addRow = () => setRows((prev) => [...prev, { key: crypto.randomUUID(), product_id: null, counted_quantity: 0, batch_number: '', expiry_date: '' }])
   const removeRow = (key: string) => setRows((prev) => prev.filter((row) => row.key !== key))
   const updateRow = (key: string, patch: Partial<Row>) => setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)))
 
@@ -58,7 +60,14 @@ export function StockAdjustmentFormDialog({ open, onOpenChange }: { open: boolea
         warehouse_id: Number(warehouseId),
         reference_number: referenceNumber,
         reason: reason || undefined,
-        items: rows.filter((row) => row.product_id).map((row) => ({ product_id: row.product_id!, counted_quantity: row.counted_quantity })),
+        items: rows
+          .filter((row) => row.product_id)
+          .map((row) => ({
+            product_id: row.product_id!,
+            counted_quantity: row.counted_quantity,
+            batch_number: row.batch_number.trim() || null,
+            expiry_date: row.expiry_date || null,
+          })),
       }),
     onSuccess: () => {
       toast.success('Stock adjustment created')
@@ -67,6 +76,8 @@ export function StockAdjustmentFormDialog({ open, onOpenChange }: { open: boolea
     },
     onError: (error) => toast.error(getApiErrorInfo(error).message),
   })
+
+  const tracksBatches = (productId: number | null) => !!productId && !!products?.find((p) => p.id === productId)?.track_batches
 
   const canSubmit = warehouseId && referenceNumber && rows.some((row) => row.product_id)
 
@@ -85,7 +96,7 @@ export function StockAdjustmentFormDialog({ open, onOpenChange }: { open: boolea
             </div>
             <div className="space-y-1.5">
               <Label required>Warehouse</Label>
-              <Select value={warehouseId} onValueChange={(value) => { setWarehouseId(value); setRows([{ key: crypto.randomUUID(), product_id: null, counted_quantity: 0 }]) }}>
+              <Select value={warehouseId} onValueChange={(value) => { setWarehouseId(value); setRows([{ key: crypto.randomUUID(), product_id: null, counted_quantity: 0, batch_number: '', expiry_date: '' }]) }}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select warehouse" />
                 </SelectTrigger>
@@ -108,7 +119,8 @@ export function StockAdjustmentFormDialog({ open, onOpenChange }: { open: boolea
           <div className="space-y-2">
             <Label required>Items</Label>
             {rows.map((row) => (
-              <div key={row.key} className="flex items-center gap-2">
+              <div key={row.key} className="space-y-1.5">
+              <div className="flex items-center gap-2">
                 <div className="flex-1">
                   <SearchableSelect
                     options={(products ?? []).map((product) => ({ value: String(product.id), label: product.name, sublabel: product.sku }))}
@@ -131,6 +143,14 @@ export function StockAdjustmentFormDialog({ open, onOpenChange }: { open: boolea
                 <button type="button" onClick={() => removeRow(row.key)} className="text-muted-foreground hover:text-destructive">
                   <Trash2 className="h-4 w-4" />
                 </button>
+              </div>
+              {tracksBatches(row.product_id) && (
+                <div className="flex items-center gap-2 pl-1">
+                  <span className="text-xs text-muted-foreground">Extra stock found goes into batch</span>
+                  <Input className="h-8 w-32" placeholder="Batch no." value={row.batch_number} onChange={(event) => updateRow(row.key, { batch_number: event.target.value })} />
+                  <Input className="h-8 w-40" type="date" aria-label="Expiry date" value={row.expiry_date} onChange={(event) => updateRow(row.key, { expiry_date: event.target.value })} />
+                </div>
+              )}
               </div>
             ))}
             <Button type="button" variant="outline" size="sm" onClick={addRow} disabled={!warehouseId}>

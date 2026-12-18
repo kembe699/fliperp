@@ -8,17 +8,20 @@ import { fetchCurrentCashDrawerSession, fetchPaymentTypes, fetchTaxRates, fetchW
 import { fetchActiveProducts } from '@/api/products'
 import { fetchCustomers } from '@/api/customers'
 import { completeSale, createSale, fetchHeldSales, updateSale } from '@/api/sales'
+import { uploadPrescription } from '@/api/pharmacy'
+import { useModules } from '@/hooks/use-modules'
 import { getApiErrorInfo } from '@/lib/api-errors'
 import { formatCurrency } from '@/lib/currency'
 import { useAuthStore } from '@/lib/auth-store'
 import { printPdf } from '@/lib/pdf-print'
-import type { Sale } from '@/types/sale'
-import { type CartLine, cartTotal } from '@/pages/pos/types'
+import type { PatientDetails, Sale } from '@/types/sale'
+import { type CartLine, cartTotal, lineKey } from '@/pages/pos/types'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { ProductGrid } from '@/pages/pos/ProductGrid'
-import { CartPanel } from '@/pages/pos/CartPanel'
+import { CartPanel, type UnitOption } from '@/pages/pos/CartPanel'
+import { PatientHistoryDialog } from '@/pages/pos/PatientHistoryDialog'
 import { PaymentDialog } from '@/pages/pos/PaymentDialog'
 import { HeldSalesDialog } from '@/pages/pos/HeldSalesDialog'
 import { OpenDrawerDialog } from '@/pages/pos/OpenDrawerDialog'
@@ -29,6 +32,8 @@ export function PosTerminalPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const user = useAuthStore((state) => state.user)
+  const { hasModule } = useModules()
+  const pharmacy = hasModule('pharmacy')
 
   const { data: drawerSession, isLoading: drawerLoading } = useQuery({
     queryKey: ['cash-drawer-current'],
@@ -59,6 +64,10 @@ export function PosTerminalPage() {
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [heldSalesOpen, setHeldSalesOpen] = useState(false)
   const [closeDrawerOpen, setCloseDrawerOpen] = useState(false)
+  const [patient, setPatient] = useState<PatientDetails>({})
+  const [prescriptionFile, setPrescriptionFile] = useState<File | null>(null)
+  const [hasSavedPrescription, setHasSavedPrescription] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   const { data: heldSales } = useQuery({ queryKey: ['held-sales'], queryFn: fetchHeldSales })
 
@@ -67,39 +76,80 @@ export function PosTerminalPage() {
     setCustomerId(null)
     setActiveSaleId(null)
     setResumingReference(null)
+    setPatient({})
+    setPrescriptionFile(null)
+    setHasSavedPrescription(false)
   }
 
-  const handleAddProduct = (productId: number) => {
+  /** The product's own unit first, then its pack sizes. */
+  const unitOptions = (productId: number): UnitOption[] => {
+    const product = products?.find((p) => p.id === productId)
+    if (!product) return []
+    return [
+      { id: null, name: 'Single', price: Number(product.selling_price) },
+      ...(product.units ?? []).filter((unit) => unit.id).map((unit) => ({ id: unit.id!, name: unit.name, price: Number(unit.selling_price) })),
+    ]
+  }
+
+  const handleAddProduct = (productId: number, unitId: number | null = null) => {
     const product = products?.find((p) => p.id === productId)
     if (!product) return
+    const unit = unitId ? product.units?.find((u) => u.id === unitId) : undefined
+    const key = lineKey(productId, unit?.id ?? null)
 
     setCart((prev) => {
-      const existing = prev.find((line) => line.productId === productId)
+      const existing = prev.find((line) => line.key === key)
       if (existing) {
-        return prev.map((line) => (line.productId === productId ? { ...line, quantity: line.quantity + 1 } : line))
+        return prev.map((line) => (line.key === key ? { ...line, quantity: line.quantity + 1 } : line))
       }
       const taxRate = taxRates?.find((rate) => rate.id === product.tax_rate_id)
       return [
         ...prev,
         {
+          key,
           productId: product.id,
-          productName: product.name,
+          productName: product.name + (pharmacy && product.strength ? ` ${product.strength}` : ''),
           sku: product.sku,
-          unitPrice: Number(product.selling_price),
+          unitPrice: Number(unit ? unit.selling_price : product.selling_price),
           quantity: 1,
           taxRateId: product.tax_rate_id,
           taxRatePercent: taxRate ? Number(taxRate.rate) : 0,
+          unitId: unit?.id ?? null,
+          unitName: unit?.name ?? null,
+          discount: 0,
+          dosage: product.default_dosage ?? '',
+          requiresPrescription: !!product.requires_prescription,
+          isControlled: !!product.is_controlled,
         },
       ]
     })
   }
 
-  const handleQuantityChange = (productId: number, quantity: number) => {
-    setCart((prev) => prev.map((line) => (line.productId === productId ? { ...line, quantity } : line)))
+  const handleUpdateLine = (key: string, patch: Partial<CartLine>) => {
+    setCart((prev) => prev.map((line) => (line.key === key ? { ...line, ...patch } : line)))
   }
 
-  const handleRemove = (productId: number) => {
-    setCart((prev) => prev.filter((line) => line.productId !== productId))
+  /** Switch a line to another pack size; merges into a line already on that size. */
+  const handleChangeUnit = (key: string, unitId: number | null) => {
+    setCart((prev) => {
+      const line = prev.find((l) => l.key === key)
+      if (!line) return prev
+      const option = unitOptions(line.productId).find((o) => o.id === unitId)
+      if (!option) return prev
+      const newKey = lineKey(line.productId, unitId)
+      const updated: CartLine = { ...line, key: newKey, unitId, unitName: unitId ? option.name : null, unitPrice: option.price, discount: 0 }
+      const other = prev.find((l) => l.key === newKey && l.key !== key)
+      if (other) {
+        return prev
+          .filter((l) => l.key !== key)
+          .map((l) => (l.key === newKey ? { ...l, quantity: l.quantity + line.quantity } : l))
+      }
+      return prev.map((l) => (l.key === key ? updated : l))
+    })
+  }
+
+  const handleRemove = (key: string) => {
+    setCart((prev) => prev.filter((line) => line.key !== key))
   }
 
   const persistMutation = useMutation({
@@ -109,23 +159,35 @@ export function PosTerminalPage() {
         quantity: line.quantity,
         unit_price: line.unitPrice,
         tax_rate_id: line.taxRateId,
+        product_unit_id: line.unitId,
+        discount_amount: line.discount || 0,
+        dosage_instructions: pharmacy && line.dosage ? line.dosage : null,
       }))
+      const patientFields: PatientDetails = pharmacy ? patient : {}
 
+      let sale: Sale
       if (activeSaleId) {
-        return updateSale(activeSaleId, { customer_id: customerId, items })
+        sale = await updateSale(activeSaleId, { customer_id: customerId, items, ...patientFields })
+      } else {
+        if (!warehouseId) {
+          throw new Error('No warehouse is configured for this branch yet.')
+        }
+        sale = await createSale({
+          branch_id: user?.branch_id ?? undefined,
+          warehouse_id: warehouseId,
+          customer_id: customerId,
+          sale_type: 'pos',
+          items,
+          ...patientFields,
+        })
       }
 
-      if (!warehouseId) {
-        throw new Error('No warehouse is configured for this branch yet.')
+      if (pharmacy && prescriptionFile) {
+        await uploadPrescription(sale.id, prescriptionFile)
+        setPrescriptionFile(null)
+        setHasSavedPrescription(true)
       }
-
-      return createSale({
-        branch_id: user?.branch_id ?? undefined,
-        warehouse_id: warehouseId,
-        customer_id: customerId,
-        sale_type: 'pos',
-        items,
-      })
+      return sale
     },
   })
 
@@ -167,6 +229,13 @@ export function PosTerminalPage() {
       printPdf(`/sales/${sale.id}/receipt`).catch(() => {
         toast.error('Could not auto-print the receipt. Use "Print Receipt" to try again.')
       })
+      if (pharmacy && cart.some((line) => line.dosage.trim() !== '')) {
+        toast('Dosage labels', {
+          description: 'Print the labels for the medicine bottles/packs.',
+          duration: 15_000,
+          action: { label: 'Print labels', onClick: () => printPdf(`/sales/${sale.id}/labels`) },
+        })
+      }
       setPaymentDialogOpen(false)
       resetCart()
       queryClient.invalidateQueries({ queryKey: ['held-sales'] })
@@ -179,20 +248,38 @@ export function PosTerminalPage() {
     const lines: CartLine[] = sale.items.map((item) => {
       const product = products?.find((p) => p.id === item.product_id)
       const taxRate = taxRates?.find((rate) => rate.id === item.tax_rate_id)
+      const unitId = item.product_unit_id ?? null
       return {
+        key: lineKey(item.product_id, unitId),
         productId: item.product_id,
-        productName: product?.name ?? `Product #${item.product_id}`,
+        productName: (product?.name ?? `Product #${item.product_id}`) + (pharmacy && product?.strength ? ` ${product.strength}` : ''),
         sku: product?.sku ?? '',
         unitPrice: Number(item.unit_price),
         quantity: Number(item.quantity),
         taxRateId: item.tax_rate_id,
         taxRatePercent: taxRate ? Number(taxRate.rate) : 0,
+        unitId,
+        unitName: unitId ? (item.unit_name ?? null) : null,
+        discount: Number(item.discount_amount) || 0,
+        dosage: item.dosage_instructions ?? '',
+        requiresPrescription: !!product?.requires_prescription,
+        isControlled: !!product?.is_controlled,
       }
     })
     setCart(lines)
     setCustomerId(sale.customer_id)
     setActiveSaleId(sale.id)
     setResumingReference(sale.reference_number)
+    setPatient({
+      patient_name: sale.patient_name ?? null,
+      patient_phone: sale.patient_phone ?? null,
+      patient_age: sale.patient_age ?? null,
+      prescriber_name: sale.prescriber_name ?? null,
+      prescription_number: sale.prescription_number ?? null,
+      insurance_member_number: sale.insurance_member_number ?? null,
+    })
+    setPrescriptionFile(null)
+    setHasSavedPrescription(!!sale.has_prescription_file)
     setHeldSalesOpen(false)
   }
 
@@ -237,13 +324,15 @@ export function PosTerminalPage() {
       {/* Phones: products (two-thirds of the screen, scrolling inside) then the cart below. */}
       <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[1fr_380px] lg:gap-6">
         <div className="h-[65dvh] min-h-0 rounded-xl border border-border bg-card p-3 sm:p-4 lg:h-auto">
-          <ProductGrid warehouseId={warehouseId} onAddProduct={handleAddProduct} />
+          <ProductGrid warehouseId={warehouseId} onAddProduct={handleAddProduct} pharmacy={pharmacy} />
         </div>
         <div ref={cartRef} className="min-h-0 scroll-mt-3">
           <CartPanel
             lines={cart}
-            onQuantityChange={handleQuantityChange}
+            onUpdateLine={handleUpdateLine}
+            onChangeUnit={handleChangeUnit}
             onRemove={handleRemove}
+            unitOptions={unitOptions}
             customers={customers}
             customerId={customerId}
             onCustomerChange={setCustomerId}
@@ -251,6 +340,13 @@ export function PosTerminalPage() {
             onPay={handlePayClick}
             isBusy={persistMutation.isPending}
             resumingReference={resumingReference}
+            pharmacy={pharmacy}
+            patient={patient}
+            onPatientChange={(patch) => setPatient((prev) => ({ ...prev, ...patch }))}
+            prescriptionFile={prescriptionFile}
+            onPrescriptionFile={setPrescriptionFile}
+            hasSavedPrescription={hasSavedPrescription}
+            onShowHistory={() => setHistoryOpen(true)}
           />
         </div>
       </div>
@@ -281,6 +377,8 @@ export function PosTerminalPage() {
         isSubmitting={completeMutation.isPending}
         onComplete={(rows) => completeMutation.mutate(rows)}
       />
+
+      {pharmacy && <PatientHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} phone={patient.patient_phone ?? ''} />}
 
       <HeldSalesDialog
         open={heldSalesOpen}

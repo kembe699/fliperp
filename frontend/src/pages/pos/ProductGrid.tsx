@@ -13,10 +13,12 @@ import { ProductImage } from '@/components/inventory/ProductImage'
 
 interface ProductGridProps {
   warehouseId: number | null
-  onAddProduct: (productId: number) => void
+  /** unitId: the pack size whose barcode was scanned, if any. */
+  onAddProduct: (productId: number, unitId?: number | null) => void
+  pharmacy?: boolean
 }
 
-export function ProductGrid({ warehouseId, onAddProduct }: ProductGridProps) {
+export function ProductGrid({ warehouseId, onAddProduct, pharmacy = false }: ProductGridProps) {
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState<number | null>(null)
 
@@ -35,15 +37,45 @@ export function ProductGrid({ warehouseId, onAddProduct }: ProductGridProps) {
   }, [stockLevels])
 
   const filteredProducts = useMemo(() => {
+    const term = search.trim().toLowerCase()
     return (products ?? [])
       .filter((product) => product.is_active)
       .filter((product) => (categoryId ? product.category_id === categoryId : true))
       .filter((product) =>
-        search
-          ? product.name.toLowerCase().includes(search.toLowerCase()) || product.sku.toLowerCase().includes(search.toLowerCase())
+        term
+          ? product.name.toLowerCase().includes(term) ||
+            product.sku.toLowerCase().includes(term) ||
+            (product.generic_name ?? '').toLowerCase().includes(term) ||
+            (product.barcode ?? '').toLowerCase() === term ||
+            (product.units ?? []).some((unit) => (unit.barcode ?? '').toLowerCase() === term)
           : true,
       )
   }, [products, categoryId, search])
+
+  // A barcode scanner types the code and presses Enter: add the item straight
+  // away (in the pack size whose barcode it is) and clear the box for the next scan.
+  const handleScan = () => {
+    const code = search.trim().toLowerCase()
+    if (!code) return
+    for (const product of products ?? []) {
+      if (!product.is_active) continue
+      if ((product.barcode ?? '').toLowerCase() === code || product.sku.toLowerCase() === code) {
+        onAddProduct(product.id, null)
+        setSearch('')
+        return
+      }
+      const unit = (product.units ?? []).find((u) => (u.barcode ?? '').toLowerCase() === code)
+      if (unit) {
+        onAddProduct(product.id, unit.id ?? null)
+        setSearch('')
+        return
+      }
+    }
+    if (filteredProducts.length === 1) {
+      onAddProduct(filteredProducts[0].id, null)
+      setSearch('')
+    }
+  }
 
   return (
     <div className="flex h-full flex-col">
@@ -53,8 +85,15 @@ export function ProductGrid({ warehouseId, onAddProduct }: ProductGridProps) {
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search products by name or SKU…"
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                handleScan()
+              }
+            }}
+            placeholder={pharmacy ? 'Search name, generic name, SKU or scan a barcode…' : 'Search by name, SKU or scan a barcode…'}
             className="pl-9"
+            autoFocus
           />
         </div>
 
@@ -112,8 +151,21 @@ export function ProductGrid({ warehouseId, onAddProduct }: ProductGridProps) {
                   )}
                 >
                   <ProductImage src={product.image_url} alt={product.name} className="mb-2 h-28 w-full rounded-lg" />
-                  <p className="truncate text-sm font-medium text-foreground">{product.name}</p>
-                  <p className="text-xs text-muted-foreground">{product.sku}</p>
+                  <p className="truncate text-sm font-medium text-foreground">
+                    {product.name}
+                    {pharmacy && product.strength ? ` ${product.strength}` : ''}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{pharmacy && product.generic_name ? product.generic_name : product.sku}</p>
+                  {pharmacy && (product.requires_prescription || product.is_controlled) && (
+                    <span
+                      className={cn(
+                        'mt-1 w-fit rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase',
+                        product.is_controlled ? 'bg-danger-bg text-danger' : 'bg-warning-bg text-warning',
+                      )}
+                    >
+                      {product.is_controlled ? 'Controlled' : 'Rx only'}
+                    </span>
+                  )}
                   <div className="mt-1.5 flex items-center justify-between">
                     <span className="text-sm font-semibold text-primary">{formatCurrency(product.selling_price)}</span>
                     {product.track_inventory && stock !== undefined && (

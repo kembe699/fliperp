@@ -35,6 +35,14 @@ class StoreSaleRequest extends FormRequest
             'items.*.unit_price' => ['required', 'numeric', 'min:0'],
             'items.*.tax_rate_id' => ['nullable', Rule::exists('tax_rates', 'id')->where('company_id', $companyId)],
             'items.*.discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'items.*.product_unit_id' => ['nullable', 'integer', 'exists:product_units,id'],
+            'items.*.dosage_instructions' => ['nullable', 'string', 'max:500'],
+            'patient_name' => ['nullable', 'string', 'max:255'],
+            'patient_phone' => ['nullable', 'string', 'max:32'],
+            'patient_age' => ['nullable', 'string', 'max:20'],
+            'prescriber_name' => ['nullable', 'string', 'max:255'],
+            'prescription_number' => ['nullable', 'string', 'max:100'],
+            'insurance_member_number' => ['nullable', 'string', 'max:100'],
         ];
     }
 }

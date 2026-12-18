@@ -5,6 +5,7 @@ import { ArrowLeft, Building2, PanelLeft, PanelLeftClose, Search } from 'lucide-
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/lib/auth-store'
 import { usePermissions } from '@/hooks/use-permissions'
+import { useModules } from '@/hooks/use-modules'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { CATALOG, GROUPS, findEntry } from './catalog'
@@ -20,17 +21,18 @@ export function ReportsCenterLayout() {
   const reportId = useMatch('/reports-center/:reportId')?.params.reportId ?? 'overview'
   const company = useAuthStore((state) => state.company)
   const { can, permissions } = usePermissions()
+  const { hasModule, enabledModules } = useModules()
   // Start as icons only on a phone, where the full sidebar would cover the report.
   const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1024)
   const [search, setSearch] = useState('')
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase()
-    return CATALOG.filter((entry) => can(entry.permission ?? 'reports.view'))
+    return CATALOG.filter((entry) => can(entry.permission ?? 'reports.view') && (!entry.module || hasModule(entry.module)))
       .filter((entry) => !term || entry.label.toLowerCase().includes(term) || entry.desc.toLowerCase().includes(term))
     // can() reads `permissions`, which is the dependency that matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, permissions])
+  }, [search, permissions, enabledModules])
   const current = findEntry(reportId)
 
   // Phones and tablets: the report list slides in over the page; picking a report closes it.

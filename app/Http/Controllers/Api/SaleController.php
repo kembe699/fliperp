@@ -126,6 +126,52 @@ class SaleController extends Controller
         return $this->success(new SaleResource($sale), 'Sale refunded successfully.');
     }
 
+    /** Items handed back from a completed sale, refunded (partial return). */
+    public function returnItems(Request $request, Sale $sale): JsonResponse
+    {
+        $this->authorize('refund', $sale);
+
+        $data = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.sale_item_id' => ['required', 'integer'],
+            'items.*.quantity' => ['required', 'numeric', 'min:0'],
+            'reason' => ['nullable', 'string', 'max:500'],
+            'restock' => ['nullable', 'boolean'],
+            'payment_type_id' => ['required', Rule::exists('payment_types', 'id')->where('company_id', $request->user()->company_id)],
+        ]);
+
+        $saleReturn = $this->saleService->returnItems($sale, $data);
+
+        return $this->success([
+            'id' => $saleReturn->id,
+            'reference_number' => $saleReturn->reference_number,
+            'refund_amount' => (float) $saleReturn->refund_amount,
+            'sale' => new SaleResource($sale->fresh(['items', 'payments'])),
+        ], 'Return recorded.', 201);
+    }
+
+    public function returns(Sale $sale): JsonResponse
+    {
+        $this->authorize('view', $sale);
+
+        return $this->success($sale->returns()->with(['items.saleItem.product:id,name', 'paymentType:id,name', 'processedBy:id,name'])->latest('id')->get()->map(fn ($return) => [
+            'id' => $return->id,
+            'reference_number' => $return->reference_number,
+            'return_date' => $return->return_date?->toDateString(),
+            'reason' => $return->reason,
+            'restock' => $return->restock,
+            'refund_amount' => (float) $return->refund_amount,
+            'payment_type' => $return->paymentType?->name,
+            'processed_by' => $return->processedBy?->name,
+            'items' => $return->items->map(fn ($item) => [
+                'sale_item_id' => $item->sale_item_id,
+                'product_name' => $item->saleItem?->product?->name,
+                'quantity' => (float) $item->quantity,
+                'amount' => (float) $item->amount,
+            ])->values(),
+        ])->values());
+    }
+
     public function addPayment(AddSalePaymentRequest $request, Sale $sale): JsonResponse
     {
         $this->authorize('addPayment', $sale);

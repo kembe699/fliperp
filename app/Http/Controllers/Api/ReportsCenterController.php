@@ -60,6 +60,11 @@ class ReportsCenterController extends Controller
         'dispatches' => 'Dispatches',
         'budget-vs-actual' => 'Budget vs Actual',
         'grants' => 'Grants (SOF) Summary',
+        'expiry' => 'Stock Expiry',
+        'controlled-drugs' => 'Controlled Drugs Register',
+        'prescriptions' => 'Prescription Sales',
+        'margins' => 'Margin per Medicine',
+        'dead-stock' => 'Dead Stock',
     ];
 
     protected function data(Request $request, string $report): array
@@ -67,6 +72,11 @@ class ReportsCenterController extends Controller
         abort_unless(in_array($report, ReportsCenterService::REPORTS, true), 404, 'Unknown report');
         $needs = ReportsCenterService::PERMISSIONS[$report] ?? null;
         abort_if($needs && ! $request->user()->can($needs), 403, 'You do not have access to this report.');
+        abort_if(
+            in_array($report, ReportsCenterService::PHARMACY_REPORTS, true) && ! \App\Models\Company::find($request->user()->company_id)?->hasModule('pharmacy'),
+            403,
+            'This report is part of the Pharmacy module.',
+        );
 
         $filters = $request->validate([
             'from' => ['nullable', 'date'],

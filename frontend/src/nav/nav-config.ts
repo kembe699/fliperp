@@ -26,6 +26,8 @@ export interface NavChild {
   requiredPermission?: string
   /** One line shown under the label on the section landing page. */
   description?: string
+  /** Only shown when the platform has switched this module on (e.g. 'pharmacy'). */
+  requiredModule?: string
 }
 
 export interface NavItem {
@@ -97,6 +99,7 @@ export const navConfig: NavItem[] = [
       { label: 'Units of Measure', path: '/units-of-measure', requiredPermission: 'units-of-measure.view' },
       { label: 'Stock Transfers', path: '/stock-transfers', requiredPermission: 'stock-transfers.view' },
       { label: 'Stock Adjustments', path: '/stock-adjustments', requiredPermission: 'stock-adjustments.view' },
+      { label: 'Expiry & Batches', path: '/pharmacy/expiry', requiredPermission: 'products.view', requiredModule: 'pharmacy' },
       { label: 'Warehouses', path: '/warehouses', requiredPermission: 'warehouses.view' },
     ],
   },

@@ -42,7 +42,7 @@ export function RfqFormPage() {
 
   const { data: existing } = useQuery({ queryKey: ['rfq', editingId], queryFn: () => fetchRfq(editingId!), enabled: !!editingId })
   const { data: suppliers } = useQuery({ queryKey: ['suppliers-all'], queryFn: () => fetchSuppliers({ per_page: 100 }) })
-  const { data: products = [] } = useQuery({ queryKey: ['products-active-all'], queryFn: () => fetchActiveProducts({ per_page: 1000 }) })
+  const { data: products = [] } = useQuery({ queryKey: ['products-active-all'], queryFn: () => fetchActiveProducts() })
   const { data: warehouses = [] } = useQuery({ queryKey: ['warehouses'], queryFn: fetchWarehouses })
 
   const [title, setTitle] = useState('')

@@ -2957,7 +2957,8 @@
   "cost_of_sales": "5390",
   "cash_short_over": "6900",
   "fx_gain": "4420",
-  "fx_loss": "7210"
+  "fx_loss": "7210",
+  "stock_write_off": "5950"
  },
  "replace_old_accounts": {
   "1000": "1121"

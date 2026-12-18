@@ -2,6 +2,7 @@
 
 namespace App\Services\Inventory;
 
+use Illuminate\Support\Facades\DB;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
@@ -29,21 +30,70 @@ class ProductService
                     ->where('name', 'ilike', "%{$search}%")
                     ->orWhere('sku', 'ilike', "%{$search}%")
                     ->orWhere('barcode', 'ilike', "%{$search}%")
+                    ->orWhere('generic_name', 'ilike', "%{$search}%")
+                    ->orWhereHas('units', fn (Builder $units) => $units->where('barcode', $search))
             ))
+            ->with('units')
             ->latest()
             ->paginate($perPage);
     }
 
     public function create(array $data): Product
     {
-        return Product::create($data);
+        return DB::transaction(function () use ($data) {
+            $product = Product::create(collect($data)->except('units')->all());
+
+            if (array_key_exists('units', $data)) {
+                $this->syncUnits($product, $data['units'] ?? []);
+            }
+
+            return $product->load('units');
+        });
     }
 
     public function update(Product $product, array $data): Product
     {
-        $product->update($data);
+        return DB::transaction(function () use ($product, $data) {
+            // The batches must keep adding up to the stock level, so batch
+            // tracking can't be switched off while batches still hold stock.
+            if ($product->track_batches && array_key_exists('track_batches', $data) && ! $data['track_batches']
+                && $product->batches()->where('quantity_on_hand', '>', 0)->exists()) {
+                throw ValidationException::withMessages([
+                    'track_batches' => ['This product still has stock in batches. Sell, transfer or write it off before turning batch tracking off.'],
+                ]);
+            }
 
-        return $product;
+            $product->update(collect($data)->except('units')->all());
+
+            if (array_key_exists('units', $data)) {
+                $this->syncUnits($product, $data['units'] ?? []);
+            }
+
+            return $product->load('units');
+        });
+    }
+
+    /**
+     * Replaces a product's pack sizes, keeping the rows whose name is kept so
+     * sale lines already pointing at them stay linked.
+     *
+     * @param  array<int, array{name: string, factor: float|string, selling_price: float|string, barcode?: ?string}>  $units
+     */
+    protected function syncUnits(Product $product, array $units): void
+    {
+        $names = collect($units)->pluck('name')->all();
+        $product->units()->whereNotIn('name', $names)->delete();
+
+        foreach ($units as $unit) {
+            $product->units()->updateOrCreate(
+                ['name' => $unit['name']],
+                [
+                    'factor' => $unit['factor'],
+                    'selling_price' => $unit['selling_price'],
+                    'barcode' => ($unit['barcode'] ?? null) ?: null,
+                ],
+            );
+        }
     }
 
     public function delete(Product $product): void

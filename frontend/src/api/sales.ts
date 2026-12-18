@@ -88,3 +88,33 @@ export async function verifySalePublic(saleId: number): Promise<PublicSaleVerifi
   const { data } = await api.get<ApiResponse<PublicSaleVerification>>(`/public/sales/${saleId}/verify`)
   return data.data
 }
+
+export interface SaleReturnInput {
+  items: { sale_item_id: number; quantity: number }[]
+  reason?: string
+  restock: boolean
+  payment_type_id: number
+}
+
+export interface SaleReturnRecord {
+  id: number
+  reference_number: string
+  return_date: string
+  reason: string | null
+  restock: boolean
+  refund_amount: number
+  payment_type: string | null
+  processed_by: string | null
+  items: { sale_item_id: number; product_name: string | null; quantity: number; amount: number }[]
+}
+
+/** Returns part of a completed sale and refunds it. */
+export async function returnSaleItems(saleId: number, input: SaleReturnInput): Promise<{ reference_number: string; refund_amount: number; sale: Sale }> {
+  const { data } = await api.post<ApiResponse<{ reference_number: string; refund_amount: number; sale: Sale }>>(`/sales/${saleId}/returns`, input)
+  return data.data
+}
+
+export async function fetchSaleReturns(saleId: number): Promise<SaleReturnRecord[]> {
+  const { data } = await api.get<ApiResponse<SaleReturnRecord[]>>(`/sales/${saleId}/returns`)
+  return data.data
+}

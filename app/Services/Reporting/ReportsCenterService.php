@@ -4,6 +4,7 @@ namespace App\Services\Reporting;
 
 use App\Models\JournalEntry;
 use App\Services\Reporting\Concerns\OperationalReports;
+use App\Services\Reporting\Concerns\PharmacyReports;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -24,14 +25,18 @@ use InvalidArgumentException;
  */
 class ReportsCenterService
 {
-    use OperationalReports;
+    use OperationalReports, PharmacyReports;
 
     public const REPORTS = [
         'overview', 'revenue-accounts', 'expense-accounts', 'revenue', 'collections',
         'purchases', 'supplier-payments', 'stock', 'stock-movements', 'payroll', 'audit', 'general-ledger',
         'payment-requests', 'tax', 'assets', 'purchase-orders', 'quotations', 'stock-adjustments', 'stock-transfers',
         'cash-drawers', 'employees', 'leave', 'attendance', 'contracts', 'dispatches', 'budget-vs-actual', 'grants',
+        'expiry', 'controlled-drugs', 'prescriptions', 'margins', 'dead-stock',
     ];
+
+    /** Reports only for companies with the Pharmacy module. */
+    public const PHARMACY_REPORTS = ['expiry', 'controlled-drugs', 'prescriptions', 'margins', 'dead-stock'];
 
     /**
      * Reports that also need the module's own view permission (on top of
@@ -52,6 +57,11 @@ class ReportsCenterService
         'dispatches' => 'dispatches.view',
         'budget-vs-actual' => 'budget-periods.view',
         'grants' => 'grants.view',
+        'expiry' => 'products.view',
+        'controlled-drugs' => 'sales.view',
+        'prescriptions' => 'sales.view',
+        'margins' => 'sales.view',
+        'dead-stock' => 'products.view',
     ];
 
     /** Invoice statuses that count as revenue (raised and not withdrawn). */
@@ -92,6 +102,11 @@ class ReportsCenterService
             'dispatches' => $this->dispatches($companyId, $f),
             'budget-vs-actual' => $this->budgetVsActual($companyId, $f),
             'grants' => $this->grants($companyId, $f),
+            'expiry' => $this->expiry($companyId, $f),
+            'controlled-drugs' => $this->controlledDrugs($companyId, $f),
+            'prescriptions' => $this->prescriptions($companyId, $f),
+            'margins' => $this->margins($companyId, $f),
+            'dead-stock' => $this->deadStock($companyId, $f),
             default => throw new InvalidArgumentException("Unknown report {$report}"),
         };
     }

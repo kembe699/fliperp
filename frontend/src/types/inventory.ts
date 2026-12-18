@@ -45,6 +45,16 @@ export interface Product {
   image_url: string | null
   track_inventory: boolean
   variants?: ProductVariant[]
+  // Pharmacy module
+  generic_name?: string | null
+  strength?: string | null
+  dosage_form?: string | null
+  manufacturer?: string | null
+  requires_prescription?: boolean
+  is_controlled?: boolean
+  track_batches?: boolean
+  default_dosage?: string | null
+  units?: ProductPackUnit[]
   created_at: string
   updated_at: string
 }
@@ -64,6 +74,25 @@ export interface ProductFormValues {
   is_active?: boolean
   track_inventory?: boolean
   image_url?: string | null
+  // Pharmacy module
+  generic_name?: string | null
+  strength?: string | null
+  dosage_form?: string | null
+  manufacturer?: string | null
+  requires_prescription?: boolean
+  is_controlled?: boolean
+  track_batches?: boolean
+  default_dosage?: string | null
+  units?: ProductPackUnit[]
+}
+
+/** A pack size the product is also sold in: factor = how many base units it holds. */
+export interface ProductPackUnit {
+  id?: number
+  name: string
+  factor: number
+  selling_price: number
+  barcode: string | null
 }
 
 export interface StockMovement {
@@ -122,6 +151,8 @@ export interface StockAdjustmentItem {
   system_quantity: number
   counted_quantity: number
   variance: number
+  batch_number?: string | null
+  expiry_date?: string | null
 }
 
 export interface StockAdjustment {

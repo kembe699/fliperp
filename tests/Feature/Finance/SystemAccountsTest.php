@@ -131,6 +131,7 @@ function smallChart(): array
             'accounts_payable' => '2110', 'statutory_deductions_payable' => '2150', 'net_salaries_payable' => '2130', 'tax_payable' => '2140',
             'opening_balance_equity' => '3100', 'sales_revenue' => '4110', 'salary_expense' => '6110', 'depreciation_expense' => '6710',
             'default_expense' => '6900', 'cost_of_sales' => '5390', 'cash_short_over' => '6900', 'fx_gain' => '4420', 'fx_loss' => '7210',
+            'stock_write_off' => '6900',
         ],
         'replace_old_accounts' => ['1000' => '1121'],
     ];

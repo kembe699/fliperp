@@ -13,12 +13,15 @@ class StockAdjustmentItem extends Model
         'product_variant_id',
         'system_quantity',
         'counted_quantity',
+        'batch_number',
+        'expiry_date',
     ];
 
     protected $casts = [
         'system_quantity' => 'decimal:2',
         'counted_quantity' => 'decimal:2',
         'variance' => 'decimal:2',
+        'expiry_date' => 'date',
     ];
 
     public function stockAdjustment(): BelongsTo

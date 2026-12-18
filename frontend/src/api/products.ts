@@ -2,18 +2,23 @@ import { api } from '@/lib/api'
 import type { PaginatedResponse } from '@/types/api'
 import type { Product, StockLevel } from '@/types/product'
 
-export async function fetchActiveProducts(params: { category_id?: number; search?: string; per_page?: number } = {}): Promise<Product[]> {
-  const { data } = await api.get<PaginatedResponse<Product>>('/products', {
-    params: { per_page: 100, ...params, is_active: true },
-  })
-  return data.data
+/** Every page of a list endpoint (the till needs the whole catalogue, not the first page). */
+async function fetchAllPages<T>(url: string, params: Record<string, unknown>, perPage = 200): Promise<T[]> {
+  const rows: T[] = []
+  for (let page = 1; page <= 50; page++) {
+    const { data } = await api.get<PaginatedResponse<T>>(url, { params: { ...params, per_page: perPage, page } })
+    rows.push(...data.data)
+    if (page >= (data.meta?.last_page ?? 1)) break
+  }
+  return rows
+}
+
+export async function fetchActiveProducts(params: { category_id?: number; search?: string } = {}): Promise<Product[]> {
+  return fetchAllPages<Product>('/products', { ...params, is_active: true })
 }
 
 export async function fetchStockLevels(warehouseId?: number): Promise<StockLevel[]> {
-  const { data } = await api.get<PaginatedResponse<StockLevel>>('/stock-levels', {
-    params: { warehouse_id: warehouseId, per_page: 200 },
-  })
-  return data.data
+  return fetchAllPages<StockLevel>('/stock-levels', { warehouse_id: warehouseId })
 }
 
 export interface Category {

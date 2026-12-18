@@ -45,6 +45,8 @@ class StockAdjustmentService
                     'product_variant_id' => $item['product_variant_id'] ?? null,
                     'system_quantity' => $systemQuantity,
                     'counted_quantity' => $item['counted_quantity'],
+                    'batch_number' => isset($item['batch_number']) ? (trim((string) $item['batch_number']) ?: null) : null,
+                    'expiry_date' => $item['expiry_date'] ?? null,
                 ]);
             }
 
@@ -77,6 +79,8 @@ class StockAdjustmentService
                         'product_variant_id' => $item['product_variant_id'] ?? null,
                         'system_quantity' => $systemQuantity,
                         'counted_quantity' => $item['counted_quantity'],
+                        'batch_number' => isset($item['batch_number']) ? (trim((string) $item['batch_number']) ?: null) : null,
+                        'expiry_date' => $item['expiry_date'] ?? null,
                     ]);
                 }
             }
@@ -136,6 +140,11 @@ class StockAdjustmentService
                     // captured when this item was created, so applying
                     // variance here always lands exactly on counted_quantity.
                     'allow_negative_stock' => true,
+                    // Batch-tracked items: stock found goes into this batch
+                    // (e.g. opening stock); stock missing comes out of the
+                    // earliest-expiring batches.
+                    'batch_number' => $item->batch_number,
+                    'expiry_date' => $item->expiry_date,
                 ]);
             }
 

@@ -26,6 +26,8 @@ interface Row {
   quantity_received: number
   unit_cost: number
   condition: GrnItemCondition
+  batch_number: string
+  expiry_date: string
 }
 
 const CONDITIONS: GrnItemCondition[] = ['good', 'damaged', 'rejected']
@@ -56,7 +58,7 @@ export function GrnFormPage() {
   const [referenceNumber, setReferenceNumber] = useState('')
   const [receivedDate, setReceivedDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [notes, setNotes] = useState('')
-  const [rows, setRows] = useState<Row[]>([{ key: crypto.randomUUID(), product_id: null, purchase_order_item_id: null, quantity_received: 1, unit_cost: 0, condition: 'good' }])
+  const [rows, setRows] = useState<Row[]>([{ key: crypto.randomUUID(), product_id: null, purchase_order_item_id: null, quantity_received: 1, unit_cost: 0, condition: 'good', batch_number: '', expiry_date: '' }])
 
   useEffect(() => {
     if (!po || !receivingStatus) return
@@ -81,12 +83,14 @@ export function GrnFormPage() {
           quantity_received: item.quantity_outstanding,
           unit_cost: poItem ? Number(poItem.unit_cost) : 0,
           condition: 'good' as GrnItemCondition,
+          batch_number: '',
+          expiry_date: '',
         }
       })
     if (outstandingRows.length > 0) setRows(outstandingRows)
   }, [po, receivingStatus])
 
-  const addRow = () => setRows((prev) => [...prev, { key: crypto.randomUUID(), product_id: null, purchase_order_item_id: null, quantity_received: 1, unit_cost: 0, condition: 'good' }])
+  const addRow = () => setRows((prev) => [...prev, { key: crypto.randomUUID(), product_id: null, purchase_order_item_id: null, quantity_received: 1, unit_cost: 0, condition: 'good', batch_number: '', expiry_date: '' }])
   const removeRow = (key: string) => setRows((prev) => prev.filter((row) => row.key !== key))
   const updateRow = (key: string, patch: Partial<Row>) => setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)))
 
@@ -108,6 +112,8 @@ export function GrnFormPage() {
             quantity_received: row.quantity_received,
             unit_cost: row.unit_cost,
             condition: row.condition,
+            batch_number: row.batch_number.trim() || null,
+            expiry_date: row.expiry_date || null,
           })),
       }),
     onSuccess: (grn, receive) => {
@@ -119,6 +125,8 @@ export function GrnFormPage() {
     },
     onError: (error) => toast.error(getApiErrorInfo(error).message),
   })
+
+  const tracksBatches = (productId: number | null) => !!productId && !!products?.find((p) => p.id === productId)?.track_batches
 
   const canSubmit = supplierId && warehouseId && referenceNumber && receivedDate && rows.some((row) => row.product_id)
 
@@ -212,6 +220,25 @@ export function GrnFormPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {tracksBatches(row.product_id) && (
+                <>
+                  <Input
+                    value={row.batch_number}
+                    onChange={(event) => updateRow(row.key, { batch_number: event.target.value })}
+                    className="w-32"
+                    placeholder="Batch no."
+                    aria-label="Batch number"
+                  />
+                  <Input
+                    type="date"
+                    value={row.expiry_date}
+                    onChange={(event) => updateRow(row.key, { expiry_date: event.target.value })}
+                    className="w-40"
+                    aria-label="Expiry date"
+                    title="Expiry date"
+                  />
+                </>
+              )}
               {!row.purchase_order_item_id && (
                 <button type="button" onClick={() => removeRow(row.key)} className="text-muted-foreground hover:text-destructive">
                   <Trash2 className="h-4 w-4" />

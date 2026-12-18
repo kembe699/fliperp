@@ -80,7 +80,19 @@ class Modules
             'description' => 'Chart of accounts, journal entries, periods, exchange rates, payment requests and approvals, and the financial reports.',
             'groups' => ['chart-of-accounts', 'journal-entries', 'exchange-rates', 'accounting-periods', 'reports', 'payment-requests', 'payment-approval-rules'],
         ],
+        'pharmacy' => [
+            'label' => 'Pharmacy',
+            'description' => 'Medicine details, batches and expiry dates, pack sizes, prescriptions and patients at the till, dosage labels, partial returns and the pharmacy reports. Works with POS & Sales and Inventory.',
+            // Adds to other modules' screens rather than owning permissions.
+            'groups' => [],
+        ],
     ];
+
+    /**
+     * Modules a company only has when they are on its list: a company with no
+     * list (from before modules existed) does not get them.
+     */
+    public const OPT_IN = ['pharmacy'];
 
     /** @return array<int, string> */
     public static function keys(): array
@@ -96,7 +108,9 @@ class Modules
      */
     public static function enabledFor(?array $enabled): array
     {
-        return $enabled === null ? self::keys() : array_values(array_intersect(self::keys(), $enabled));
+        return $enabled === null
+            ? array_values(array_diff(self::keys(), self::OPT_IN))
+            : array_values(array_intersect(self::keys(), $enabled));
     }
 
     /**

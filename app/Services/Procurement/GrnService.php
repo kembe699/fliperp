@@ -130,6 +130,15 @@ class GrnService
                 ]);
             }
 
+            // Batch-tracked medicines must arrive with their batch and expiry.
+            $batchTracked = Product::query()->whereIn('id', $grn->items->pluck('product_id'))->where('track_batches', true)->pluck('name', 'id');
+            $unbatched = $grn->items->filter(fn ($item) => $item->condition === 'good' && $batchTracked->has($item->product_id) && (! $item->batch_number || ! $item->expiry_date));
+            if ($unbatched->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'items' => ['Enter the batch number and expiry date for '.$unbatched->map(fn ($item) => $batchTracked[$item->product_id])->unique()->implode(', ').'.'],
+                ]);
+            }
+
             $goodSubtotal = 0.0;
             // Received value per inventory account, department and PO-line
             // coding (SOF/DEA/project/cost centre): each item lands on its
@@ -148,6 +157,9 @@ class GrnService
                         'quantity' => (float) $item->quantity_received,
                         'reference_type' => GoodsReceivedNote::class,
                         'reference_id' => $grn->id,
+                        'batch_number' => $item->batch_number,
+                        'expiry_date' => $item->expiry_date,
+                        'unit_cost' => $item->unit_cost,
                     ]);
 
                     $value = (float) $item->quantity_received * (float) $item->unit_cost;
@@ -192,6 +204,8 @@ class GrnService
             'quantity_received' => $item['quantity_received'],
             'unit_cost' => $item['unit_cost'],
             'condition' => $item['condition'] ?? 'good',
+            'batch_number' => isset($item['batch_number']) ? (trim((string) $item['batch_number']) ?: null) : null,
+            'expiry_date' => $item['expiry_date'] ?? null,
         ], $items);
     }
 

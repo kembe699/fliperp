@@ -79,6 +79,7 @@ use App\Http\Controllers\Api\RfqController;
 use App\Http\Controllers\Api\RestaurantTableController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\SalaryStructureController;
+use App\Http\Controllers\Api\PharmacyController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\StatutoryDeductionRuleController;
 use App\Http\Controllers\Api\StockAdjustmentController;
@@ -404,6 +405,16 @@ Route::prefix('v1')->group(function () {
         Route::post('sales/{sale}/refund', [SaleController::class, 'refund']);
         Route::post('sales/{sale}/payments', [SaleController::class, 'addPayment']);
         Route::get('sales/{sale}/receipt', [SaleController::class, 'receipt']);
+        Route::get('sales/{sale}/returns', [SaleController::class, 'returns']);
+        Route::post('sales/{sale}/returns', [SaleController::class, 'returnItems']);
+
+        // Pharmacy module
+        Route::get('pharmacy/batches', [PharmacyController::class, 'batches']);
+        Route::post('pharmacy/batches/{stockBatch}/write-off', [PharmacyController::class, 'writeOff']);
+        Route::get('pharmacy/patient-history', [PharmacyController::class, 'patientHistory']);
+        Route::post('sales/{sale}/prescription', [PharmacyController::class, 'uploadPrescription']);
+        Route::get('sales/{sale}/prescription', [PharmacyController::class, 'showPrescription']);
+        Route::get('sales/{sale}/labels', [PharmacyController::class, 'labels']);
 
         Route::get('pos-reports/daily-summary', [PosReportController::class, 'dailySummary'])
             ->middleware('permission:pos-reports.view');

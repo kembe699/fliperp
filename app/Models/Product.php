@@ -28,6 +28,14 @@ class Product extends TenantModel
         'is_active',
         'image_url',
         'track_inventory',
+        'generic_name',
+        'strength',
+        'dosage_form',
+        'manufacturer',
+        'requires_prescription',
+        'is_controlled',
+        'track_batches',
+        'default_dosage',
     ];
 
     protected function casts(): array
@@ -38,6 +46,9 @@ class Product extends TenantModel
             'reorder_level' => 'decimal:2',
             'is_active' => 'boolean',
             'track_inventory' => 'boolean',
+            'requires_prescription' => 'boolean',
+            'is_controlled' => 'boolean',
+            'track_batches' => 'boolean',
         ];
     }
 
@@ -74,5 +85,15 @@ class Product extends TenantModel
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class);
+    }
+
+    public function units(): HasMany
+    {
+        return $this->hasMany(ProductUnit::class)->orderBy('factor');
+    }
+
+    public function batches(): HasMany
+    {
+        return $this->hasMany(StockBatch::class);
     }
 }

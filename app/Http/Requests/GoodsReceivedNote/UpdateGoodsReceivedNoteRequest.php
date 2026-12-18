@@ -33,6 +33,8 @@ class UpdateGoodsReceivedNoteRequest extends FormRequest
             'items.*.quantity_received' => ['required_with:items', 'numeric', 'gt:0'],
             'items.*.unit_cost' => ['required_with:items', 'numeric', 'min:0'],
             'items.*.condition' => ['nullable', Rule::in(['good', 'damaged', 'rejected'])],
+            'items.*.batch_number' => ['nullable', 'string', 'max:100'],
+            'items.*.expiry_date' => ['nullable', 'date'],
         ];
     }
 }

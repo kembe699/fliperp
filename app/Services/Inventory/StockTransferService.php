@@ -2,6 +2,7 @@
 
 namespace App\Services\Inventory;
 
+use App\Models\StockBatch;
 use App\Models\StockTransfer;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
@@ -105,7 +106,7 @@ class StockTransferService
             }
 
             foreach ($transfer->items as $item) {
-                $this->stockMovementService->record([
+                $out = $this->stockMovementService->recordWithAllocations([
                     'product_id' => $item->product_id,
                     'product_variant_id' => $item->product_variant_id,
                     'warehouse_id' => $transfer->from_warehouse_id,
@@ -116,15 +117,24 @@ class StockTransferService
                     'allow_negative_stock' => $allowNegativeStock,
                 ]);
 
-                $this->stockMovementService->record([
-                    'product_id' => $item->product_id,
-                    'product_variant_id' => $item->product_variant_id,
-                    'warehouse_id' => $transfer->to_warehouse_id,
-                    'movement_type' => 'transfer_in',
-                    'quantity' => abs((float) $item->quantity),
-                    'reference_type' => StockTransfer::class,
-                    'reference_id' => $transfer->id,
-                ]);
+                // Batch-tracked stock arrives in batches with the same number
+                // and expiry it left with.
+                foreach ($out['allocations'] as [$batchId, $sliceQuantity]) {
+                    $batch = $batchId ? StockBatch::query()->withoutGlobalScopes()->find($batchId) : null;
+
+                    $this->stockMovementService->record([
+                        'product_id' => $item->product_id,
+                        'product_variant_id' => $item->product_variant_id,
+                        'warehouse_id' => $transfer->to_warehouse_id,
+                        'movement_type' => 'transfer_in',
+                        'quantity' => abs($sliceQuantity),
+                        'reference_type' => StockTransfer::class,
+                        'reference_id' => $transfer->id,
+                        'batch_number' => $batch?->batch_number,
+                        'expiry_date' => $batch?->expiry_date,
+                        'unit_cost' => $batch?->unit_cost,
+                    ]);
+                }
             }
 
             $transfer->update(['status' => 'completed']);

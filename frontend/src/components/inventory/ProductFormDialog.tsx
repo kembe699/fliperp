@@ -21,6 +21,7 @@ import { fetchTaxRates } from '@/api/pos'
 import { applyFieldErrors, getApiErrorInfo } from '@/lib/api-errors'
 import { formatCurrency } from '@/lib/currency'
 import { cn } from '@/lib/utils'
+import { useModules } from '@/hooks/use-modules'
 import type { Product } from '@/types/inventory'
 
 import { Button } from '@/components/ui/button'
@@ -45,7 +46,25 @@ const productSchema = z.object({
   reorder_level: z.number().min(0),
   track_inventory: z.boolean(),
   is_active: z.boolean(),
+  generic_name: z.string().optional(),
+  strength: z.string().optional(),
+  dosage_form: z.string().optional(),
+  manufacturer: z.string().optional(),
+  default_dosage: z.string().optional(),
+  requires_prescription: z.boolean(),
+  is_controlled: z.boolean(),
+  track_batches: z.boolean(),
 })
+
+interface PackRow {
+  key: string
+  name: string
+  factor: string
+  selling_price: string
+  barcode: string
+}
+
+const DOSAGE_FORMS = ['Tablet', 'Capsule', 'Syrup', 'Suspension', 'Injection', 'Cream', 'Ointment', 'Drops', 'Inhaler', 'Suppository', 'Sachet', 'Other']
 
 type ProductFormSchema = z.infer<typeof productSchema>
 
@@ -62,6 +81,9 @@ interface ProductFormDialogProps {
 export function ProductFormDialog({ open, onOpenChange, product, initialName, onSaved }: ProductFormDialogProps) {
   const queryClient = useQueryClient()
   const isEdit = !!product
+  const { hasModule } = useModules()
+  const pharmacy = hasModule('pharmacy')
+  const [packs, setPacks] = useState<PackRow[]>([])
 
   const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: fetchCategories, enabled: open })
   const { data: departments } = useQuery({ queryKey: ['departments'], queryFn: fetchDepartments, enabled: open })
@@ -80,6 +102,8 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
     defaultValues: {
       name: '', sku: '', barcode: '', description: '', category_id: '', department_id: '', unit_of_measure_id: '',
       tax_rate_id: undefined, cost_price: 0, selling_price: 0, reorder_level: 0, track_inventory: true, is_active: true,
+      generic_name: '', strength: '', dosage_form: '', manufacturer: '', default_dosage: '',
+      requires_prescription: false, is_controlled: false, track_batches: false,
     },
   })
 
@@ -107,7 +131,24 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
       reorder_level: product?.reorder_level ?? 0,
       track_inventory: product?.track_inventory ?? true,
       is_active: product?.is_active ?? true,
+      generic_name: product?.generic_name ?? '',
+      strength: product?.strength ?? '',
+      dosage_form: product?.dosage_form ?? '',
+      manufacturer: product?.manufacturer ?? '',
+      default_dosage: product?.default_dosage ?? '',
+      requires_prescription: product?.requires_prescription ?? false,
+      is_controlled: product?.is_controlled ?? false,
+      track_batches: product?.track_batches ?? false,
     })
+    setPacks(
+      (product?.units ?? []).map((unit) => ({
+        key: crypto.randomUUID(),
+        name: unit.name,
+        factor: String(Number(unit.factor)),
+        selling_price: String(Number(unit.selling_price)),
+        barcode: unit.barcode ?? '',
+      })),
+    )
     setImageMode('url')
     setImageFile(null)
     setImageFilePreview(null)
@@ -146,6 +187,26 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
         track_inventory: values.track_inventory,
         is_active: values.is_active,
         ...(imageMode === 'url' ? { image_url: imageUrlInput || null } : {}),
+        ...(pharmacy
+          ? {
+              generic_name: values.generic_name || null,
+              strength: values.strength || null,
+              dosage_form: values.dosage_form || null,
+              manufacturer: values.manufacturer || null,
+              default_dosage: values.default_dosage || null,
+              requires_prescription: values.requires_prescription,
+              is_controlled: values.is_controlled,
+              track_batches: values.track_batches,
+              units: packs
+                .filter((pack) => pack.name.trim() !== '')
+                .map((pack) => ({
+                  name: pack.name.trim(),
+                  factor: Number(pack.factor) || 0,
+                  selling_price: Number(pack.selling_price) || 0,
+                  barcode: pack.barcode.trim() || null,
+                })),
+            }
+          : {}),
       }
       const saved = isEdit ? await updateProduct(product!.id, payload) : await createProduct(payload)
 
@@ -205,7 +266,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Product' : 'New Product'}</DialogTitle>
         </DialogHeader>
@@ -425,6 +486,91 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
               Active
             </label>
           </div>
+
+          {pharmacy && (
+            <div className="space-y-4 rounded-xl border border-border p-4">
+              <p className="text-sm font-semibold text-foreground">Medicine details</p>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <div className="col-span-2 space-y-1.5">
+                  <Label htmlFor="generic_name">Generic name</Label>
+                  <Input id="generic_name" placeholder="e.g. Amoxicillin" {...register('generic_name')} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="strength">Strength</Label>
+                  <Input id="strength" placeholder="e.g. 500mg" {...register('strength')} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="dosage_form">Form</Label>
+                  <Input id="dosage_form" list="dosage-forms" {...register('dosage_form')} />
+                  <datalist id="dosage-forms">
+                    {DOSAGE_FORMS.map((form) => <option key={form} value={form} />)}
+                  </datalist>
+                </div>
+                <div className="col-span-2 space-y-1.5">
+                  <Label htmlFor="manufacturer">Manufacturer</Label>
+                  <Input id="manufacturer" {...register('manufacturer')} />
+                </div>
+                <div className="col-span-2 space-y-1.5">
+                  <Label htmlFor="default_dosage">Usual dosage (label)</Label>
+                  <Input id="default_dosage" placeholder="e.g. 1 capsule 3 times a day" {...register('default_dosage')} />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <input type="checkbox" {...register('track_batches')} className="h-4 w-4 rounded border-input" />
+                  Track batches & expiry
+                </label>
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <input type="checkbox" {...register('requires_prescription')} className="h-4 w-4 rounded border-input" />
+                  Prescription only (Rx)
+                </label>
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <input type="checkbox" {...register('is_controlled')} className="h-4 w-4 rounded border-input" />
+                  Controlled drug (register)
+                </label>
+              </div>
+              {errors.track_batches && <p className="text-xs text-destructive">{errors.track_batches.message}</p>}
+
+              <div>
+                <p className="mb-1 text-sm font-medium text-foreground">Pack sizes</p>
+                <p className="mb-2 text-xs text-muted-foreground">
+                  Sell the same medicine by the strip or box as well as singly. "Contains" is how many single units are in the pack; stock is always counted in singles.
+                </p>
+                {packs.length > 0 && (
+                  <div className="mb-2 space-y-2">
+                    {packs.map((pack) => {
+                      const update = (patch: Partial<PackRow>) => setPacks((prev) => prev.map((row) => (row.key === pack.key ? { ...row, ...patch } : row)))
+                      return (
+                        <div key={pack.key} className="grid grid-cols-[1fr_80px_100px_1fr_auto] items-center gap-2">
+                          <Input className="h-9" placeholder="Name (e.g. Strip of 10)" value={pack.name} onChange={(e) => update({ name: e.target.value })} />
+                          <Input className="h-9" type="number" min="0.0001" step="any" placeholder="Contains" value={pack.factor} onChange={(e) => update({ factor: e.target.value })} />
+                          <Input className="h-9" type="number" min="0" step="0.01" placeholder="Price" value={pack.selling_price} onChange={(e) => update({ selling_price: e.target.value })} />
+                          <Input className="h-9" placeholder="Barcode (optional)" value={pack.barcode} onChange={(e) => update({ barcode: e.target.value })} />
+                          <button
+                            type="button"
+                            onClick={() => setPacks((prev) => prev.filter((row) => row.key !== pack.key))}
+                            className="text-muted-foreground hover:text-destructive"
+                            aria-label="Remove pack size"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setPacks((prev) => [...prev, { key: crypto.randomUUID(), name: '', factor: '', selling_price: '', barcode: '' }])}
+                >
+                  <Plus className="h-4 w-4" />
+                  Add pack size
+                </Button>
+              </div>
+            </div>
+          )}
 
           {isEdit && (
             <div className="rounded-xl border border-border p-4">

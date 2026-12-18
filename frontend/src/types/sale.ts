@@ -11,6 +11,11 @@ export interface SaleItem {
   tax_rate_id: number | null
   discount_amount: number
   line_total: number
+  product_unit_id?: number | null
+  unit_name?: string | null
+  unit_factor?: number
+  dosage_instructions?: string | null
+  returned_quantity?: number
 }
 
 export interface SalePayment {
@@ -42,6 +47,14 @@ export interface Sale {
   served_by: number
   sale_date: string
   journal_entry_id: number | null
+  patient_name?: string | null
+  patient_phone?: string | null
+  patient_age?: string | null
+  prescriber_name?: string | null
+  prescription_number?: string | null
+  has_prescription_file?: boolean
+  insurance_member_number?: string | null
+  refunded_amount?: number
   items: SaleItem[]
   payments: SalePayment[]
   created_at: string
@@ -55,9 +68,20 @@ export interface CreateSaleItemInput {
   unit_price: number
   tax_rate_id?: number | null
   discount_amount?: number
+  product_unit_id?: number | null
+  dosage_instructions?: string | null
 }
 
-export interface CreateSaleInput {
+export interface PatientDetails {
+  patient_name?: string | null
+  patient_phone?: string | null
+  patient_age?: string | null
+  prescriber_name?: string | null
+  prescription_number?: string | null
+  insurance_member_number?: string | null
+}
+
+export interface CreateSaleInput extends PatientDetails {
   branch_id?: number
   warehouse_id: number
   customer_id?: number | null

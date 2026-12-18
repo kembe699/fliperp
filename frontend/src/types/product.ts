@@ -14,8 +14,27 @@ export interface Product {
   is_active: boolean
   image_url: string | null
   track_inventory: boolean
+  // Pharmacy module
+  generic_name?: string | null
+  strength?: string | null
+  dosage_form?: string | null
+  manufacturer?: string | null
+  requires_prescription?: boolean
+  is_controlled?: boolean
+  track_batches?: boolean
+  default_dosage?: string | null
+  /** Pack sizes the product is also sold in (factor = base units per pack). */
+  units?: ProductUnit[]
   created_at: string
   updated_at: string
+}
+
+export interface ProductUnit {
+  id?: number
+  name: string
+  factor: number
+  selling_price: number
+  barcode: string | null
 }
 
 export interface StockLevel {
