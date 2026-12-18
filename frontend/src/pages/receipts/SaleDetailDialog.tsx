@@ -46,7 +46,7 @@ export function SaleDetailDialog({ saleId, onOpenChange }: SaleDetailDialogProps
   return (
     <>
     <Dialog open={!!saleId} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{sale ? sale.reference_number : 'Receipt'}</DialogTitle>
         </DialogHeader>
@@ -97,9 +97,9 @@ export function SaleDetailDialog({ saleId, onOpenChange }: SaleDetailDialogProps
               <thead>
                 <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                   <th className="py-1.5">Item</th>
-                  <th className="py-1.5 text-right">Qty</th>
-                  <th className="py-1.5 text-right">Unit Price</th>
-                  <th className="py-1.5 text-right">Total</th>
+                  <th className="whitespace-nowrap py-1.5 pl-3 text-right">Qty</th>
+                  <th className="whitespace-nowrap py-1.5 pl-3 text-right">Unit Price</th>
+                  <th className="whitespace-nowrap py-1.5 pl-3 text-right">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -109,12 +109,12 @@ export function SaleDetailDialog({ saleId, onOpenChange }: SaleDetailDialogProps
                       {productName(item.product_id)}
                       {item.dosage_instructions && <p className="text-xs text-muted-foreground">{item.dosage_instructions}</p>}
                     </td>
-                    <td className="py-1.5 text-right text-foreground">
+                    <td className="whitespace-nowrap py-1.5 pl-3 text-right align-top text-foreground">
                       {Number(item.quantity)} {item.unit_name ?? ''}
                       {Number(item.returned_quantity ?? 0) > 0 && <p className="text-xs text-danger">{Number(item.returned_quantity)} returned</p>}
                     </td>
-                    <td className="py-1.5 text-right text-foreground">{formatCurrency(item.unit_price)}</td>
-                    <td className="py-1.5 text-right font-medium text-foreground">{formatCurrency(item.line_total)}</td>
+                    <td className="whitespace-nowrap py-1.5 pl-3 text-right align-top text-foreground">{formatCurrency(item.unit_price)}</td>
+                    <td className="whitespace-nowrap py-1.5 pl-3 text-right align-top font-medium text-foreground">{formatCurrency(item.line_total)}</td>
                   </tr>
                 ))}
               </tbody>
