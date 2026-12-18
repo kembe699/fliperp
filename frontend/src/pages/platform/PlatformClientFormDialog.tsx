@@ -33,12 +33,22 @@ export function PlatformClientFormDialog({ open, onOpenChange }: PlatformClientF
   const [result, setResult] = useState<CreatePlatformClientResult | null>(null)
   const [copied, setCopied] = useState<'code' | 'password' | null>(null)
   const { data: modules = [] } = useQuery({ queryKey: ['platform-modules'], queryFn: fetchPlatformModules, enabled: open })
-  // Every module starts on; switch off what this client shouldn't have.
+  // Every module starts on except the opt-in ones (Pharmacy), which the
+  // business type switches on; switch off what this client shouldn't have.
   const [enabledModules, setEnabledModules] = useState<string[]>([])
 
   useEffect(() => {
-    if (open) setEnabledModules(modules.map((module) => module.key))
+    if (open) setEnabledModules(modules.filter((module) => !module.opt_in).map((module) => module.key))
   }, [open, modules])
+
+  const isPharmacy = enabledModules.includes('pharmacy')
+  const hasPharmacyModule = modules.some((module) => module.key === 'pharmacy')
+  const setBusinessType = (pharmacy: boolean) =>
+    setEnabledModules((prev) => {
+      // A pharmacy sells at the till from stock: POS and Inventory come with it.
+      const wanted = pharmacy ? new Set([...prev, 'pharmacy', 'sales', 'inventory']) : new Set(prev.filter((key) => key !== 'pharmacy'))
+      return modules.map((module) => module.key).filter((key) => wanted.has(key))
+    })
 
   const createMutation = useMutation({
     mutationFn: () => createPlatformClient({ ...form, enabled_modules: enabledModules }),
@@ -180,6 +190,36 @@ export function PlatformClientFormDialog({ open, onOpenChange }: PlatformClientF
                   />
                 </div>
               </div>
+
+              {hasPharmacyModule && (
+                <div className="space-y-1">
+                  <Label>Business type</Label>
+                  <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Business type">
+                    {[
+                      { pharmacy: false, label: 'General business', hint: 'Shop, restaurant, NGO, services…' },
+                      { pharmacy: true, label: 'Pharmacy', hint: 'Batches & expiry, prescriptions, dosage labels' },
+                    ].map((option) => {
+                      const selected = isPharmacy === option.pharmacy
+                      return (
+                        <button
+                          key={option.label}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setBusinessType(option.pharmacy)}
+                          className={
+                            'rounded-lg border px-3 py-2 text-left transition-colors ' +
+                            (selected ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'border-border hover:border-primary/50')
+                          }
+                        >
+                          <span className="block text-sm font-medium text-foreground">{option.label}</span>
+                          <span className="block text-xs text-muted-foreground">{option.hint}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-1">
                 <Label>Modules</Label>

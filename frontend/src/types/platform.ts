@@ -54,6 +54,8 @@ export interface PlatformModule {
   key: string
   label: string
   description: string
+  /** Off for a new client unless chosen, e.g. Pharmacy. */
+  opt_in?: boolean
 }
 
 export interface PlatformClientDetail {

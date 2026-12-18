@@ -82,7 +82,7 @@ class Modules
         ],
         'pharmacy' => [
             'label' => 'Pharmacy',
-            'description' => 'Medicine details, batches and expiry dates, pack sizes, prescriptions and patients at the till, dosage labels, partial returns and the pharmacy reports. Works with POS & Sales and Inventory.',
+            'description' => 'Medicine details, batches and expiry dates, pack sizes, prescriptions and patients at the till, dosage labels and the pharmacy reports. Works with POS & Sales and Inventory.',
             // Adds to other modules' screens rather than owning permissions.
             'groups' => [],
         ],
@@ -138,6 +138,8 @@ class Modules
             'key' => $key,
             'label' => $module['label'],
             'description' => $module['description'],
+            // Off unless chosen (e.g. Pharmacy): a new client starts without it.
+            'opt_in' => in_array($key, self::OPT_IN, true),
         ])->values()->all();
     }
 }

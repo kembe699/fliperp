@@ -74,3 +74,28 @@ it('onboards a client with only the modules chosen', function () {
 
     expect(Company::where('client_code', 'SNGO')->value('enabled_modules'))->toBe(['grants', 'accounting']);
 });
+
+it('onboards a pharmacy only when chosen, and switches Pharmacy on and off later', function () {
+    Sanctum::actingAs($this->platformStaff, ['*']);
+
+    $catalogue = collect($this->getJson('/api/v1/platform-admin/modules')->assertOk()->json('data'))->keyBy('key');
+    expect($catalogue['pharmacy']['opt_in'])->toBeTrue()
+        ->and($catalogue['sales']['opt_in'])->toBeFalse();
+
+    $created = $this->postJson('/api/v1/platform-admin/clients', [
+        'company_name' => 'City Pharmacy', 'client_code' => 'CITYPH', 'admin_name' => 'A', 'admin_email' => 'a@cityph.test',
+        'enabled_modules' => ['sales', 'inventory', 'pharmacy'],
+    ])->assertCreated()->json('data.company');
+    expect($created['enabled_modules'])->toContain('pharmacy');
+
+    $pharmacy = Company::where('client_code', 'CITYPH')->first();
+    expect($pharmacy->hasModule('pharmacy'))->toBeTrue()
+        ->and($this->client->hasModule('pharmacy'))->toBeFalse();
+
+    $this->patchJson("/api/v1/platform-admin/clients/{$pharmacy->id}", ['enabled_modules' => ['sales', 'inventory']])->assertOk();
+    expect($pharmacy->fresh()->hasModule('pharmacy'))->toBeFalse();
+
+    // A client without the module can't reach the pharmacy screens.
+    Sanctum::actingAs($this->clientAdmin, ['*']);
+    $this->getJson('/api/v1/pharmacy/batches')->assertForbidden();
+});
