@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
@@ -106,9 +107,8 @@ export function ExpiryBatchesPage() {
     { key: 'value', header: 'Value', accessor: (row) => row.value, sortable: true, className: 'text-right', render: (row) => formatCurrency(row.value) },
   ]
 
-  if (!hasModule('pharmacy')) {
-    return <p className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">The Pharmacy module is not switched on for this company.</p>
-  }
+  // Not a pharmacy: the page doesn't exist for this company.
+  if (!hasModule('pharmacy')) return <Navigate to="/" replace />
 
   return (
     <div>
