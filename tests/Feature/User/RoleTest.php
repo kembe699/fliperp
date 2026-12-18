@@ -125,9 +125,11 @@ it('blocks a company_admin from renaming or deleting a shared system role', func
 
 it('hides platform_admin from a client company and refuses to assign it', function () {
     $platformAdmin = Role::firstOrCreate(['name' => 'platform_admin', 'guard_name' => 'web']);
+    $superAdmin = Role::firstOrCreate(['name' => 'super_admin', 'guard_name' => 'web']);
 
     $names = collect($this->getJson('/api/v1/roles?per_page=100')->assertOk()->json('data'))->pluck('name');
-    expect($names)->not->toContain('platform_admin');
+    expect($names)->not->toContain('platform_admin')->not->toContain('super_admin');
+    $this->getJson("/api/v1/roles/{$superAdmin->id}")->assertStatus(422);
 
     $this->getJson("/api/v1/roles/{$platformAdmin->id}")->assertStatus(422);
 
@@ -139,7 +141,9 @@ it('hides platform_admin from a client company and refuses to assign it', functi
     $staff = createUserWithRole('company_admin', $this->company, $this->branch);
     $this->putJson("/api/v1/users/{$staff->id}", ['roles' => ['platform_admin']])
         ->assertStatus(422)->assertJsonValidationErrors('roles.0');
-    expect($staff->fresh()->hasRole('platform_admin'))->toBeFalse();
+    $this->putJson("/api/v1/users/{$staff->id}", ['roles' => ['super_admin']])
+        ->assertStatus(422)->assertJsonValidationErrors('roles.0');
+    expect($staff->fresh()->hasAnyRole(['platform_admin', 'super_admin']))->toBeFalse();
 });
 
 it('still shows and assigns platform_admin within the platform company', function () {

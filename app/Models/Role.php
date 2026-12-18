@@ -15,10 +15,11 @@ class Role extends SpatieRole
 {
     /**
      * System roles only the platform company (Nile Hive, companies.is_platform)
-     * may see or hand out: platform_admin carries platform-wide permissions,
-     * so a client company must never be able to grant it to its own staff.
+     * may see or hand out: super_admin and platform_admin carry platform-wide
+     * permissions, so a client company must never be able to grant them to its
+     * own staff.
      */
-    public const PLATFORM_ONLY = ['platform_admin'];
+    public const PLATFORM_ONLY = ['super_admin', 'platform_admin'];
 
     /** Whether a user of $companyId may see and assign this role. */
     public static function platformOnlyHiddenFor(?int $companyId): bool
