@@ -33,7 +33,7 @@ class ProductService
                     ->orWhere('generic_name', 'ilike', "%{$search}%")
                     ->orWhereHas('units', fn (Builder $units) => $units->where('barcode', $search))
             ))
-            ->with('units')
+            ->with(['units', 'unitOfMeasure:id,name,abbreviation'])
             ->latest()
             ->paginate($perPage);
     }

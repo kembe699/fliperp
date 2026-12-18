@@ -11,6 +11,13 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ProductImage } from '@/components/inventory/ProductImage'
 
+/** "Tablet" -> "50 tablets", "1 tablet", "3 boxes". */
+function unitLabel(name: string, quantity: number): string {
+  const unit = name.toLowerCase()
+  if (Math.abs(quantity) === 1 || unit.endsWith('s')) return unit
+  return /(x|ch|sh)$/.test(unit) ? `${unit}es` : `${unit}s`
+}
+
 interface ProductGridProps {
   warehouseId: number | null
   /** unitId: the pack size whose barcode was scanned, if any. */
@@ -170,7 +177,9 @@ export function ProductGrid({ warehouseId, onAddProduct, pharmacy = false }: Pro
                     <span className="text-sm font-semibold text-primary">{formatCurrency(product.selling_price)}</span>
                     {product.track_inventory && stock !== undefined && (
                       <span className={cn('text-xs', outOfStock ? 'text-danger' : 'text-muted-foreground')}>
-                        {outOfStock ? 'Out of stock' : `${stock} left`}
+                        {outOfStock
+                          ? 'Out of stock'
+                          : `${stock}${product.unit_of_measure_name ? ` ${unitLabel(product.unit_of_measure_name, stock ?? 0)}` : ''} left`}
                       </span>
                     )}
                   </div>

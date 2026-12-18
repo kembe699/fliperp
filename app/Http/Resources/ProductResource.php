@@ -19,6 +19,7 @@ class ProductResource extends JsonResource
             'barcode' => $this->barcode,
             'description' => $this->description,
             'unit_of_measure_id' => $this->unit_of_measure_id,
+            'unit_of_measure_name' => $this->whenLoaded('unitOfMeasure', fn () => $this->unitOfMeasure?->name),
             'cost_price' => (float) $this->cost_price,
             'selling_price' => (float) $this->selling_price,
             'tax_rate_id' => $this->tax_rate_id,

@@ -7,6 +7,8 @@ export interface Product {
   barcode: string | null
   description: string | null
   unit_of_measure_id: number
+  /** The base unit's name (e.g. "Tablet"), when the list loaded it. */
+  unit_of_measure_name?: string | null
   cost_price: number
   selling_price: number
   tax_rate_id: number | null
