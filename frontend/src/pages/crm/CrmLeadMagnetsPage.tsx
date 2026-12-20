@@ -59,10 +59,6 @@ export function CrmLeadMagnetsPage() {
           )
         }
       />
-      <p className="mb-4 text-sm text-muted-foreground">
-        Offer a guide, price list, checklist or catalogue. Visitors leave their name and email to get it — each one becomes a lead, and the file is emailed to them.
-      </p>
-
       {isLoading ? (
         <FlipLoaderBlock label="Loading…" />
       ) : (magnets ?? []).length === 0 ? (

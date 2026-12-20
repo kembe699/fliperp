@@ -86,11 +86,6 @@ export function GrantsListPage() {
         }
       />
 
-      <p className="mb-4 text-sm text-muted-foreground">
-        Each SOF is one donor award with its own currency, dates and budget. Code bills, invoices, purchase orders and journals to a SOF (and its DEA,
-        project and cost centre) and the SOF Grant Report shows spend against the donor budget.
-      </p>
-
       {isError ? (
         <p className="rounded-xl border border-border bg-card p-6 text-sm text-destructive">Could not load SOFs. Please try again.</p>
       ) : (

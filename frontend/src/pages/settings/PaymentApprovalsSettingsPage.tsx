@@ -123,10 +123,6 @@ export function PaymentApprovalsSettingsPage() {
           )
         }
       />
-      <p className="mb-4 max-w-3xl text-sm text-muted-foreground">
-        Each rule covers an amount range in {base}. A payment request in another currency is converted at its date's rate. Its approvers sign off in the order listed. Whoever raised a request can never approve it, and one person approves only one step.
-      </p>
-
       {isError && <p className="rounded-xl border border-border bg-card p-6 text-sm text-destructive">Could not load the approval rules.</p>}
       {isLoading && <FlipLoaderBlock />}
       {data && data.rules.length === 0 && (

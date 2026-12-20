@@ -88,11 +88,6 @@ export function DepartmentsPage() {
         }
       />
 
-      <p className="mb-4 text-sm text-muted-foreground">
-        Employees work in a department, and every product or service belongs to one, so sales, costs and stock can be reported per department in the finance
-        reports. A department that still has products or services can't be deleted.
-      </p>
-
       {isError ? (
         <p className="rounded-xl border border-border bg-card p-6 text-sm text-destructive">Could not load departments. Please try again.</p>
       ) : (

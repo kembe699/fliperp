@@ -107,11 +107,6 @@ export function CostCentresPage() {
         }
       />
 
-      <p className="mb-4 text-sm text-muted-foreground">
-        Offices, field sites or functions that transactions are coded to, alongside the SOF, DEA and project. A cost centre that has been used can be made
-        inactive but not deleted.
-      </p>
-
       {isError ? (
         <p className="rounded-xl border border-border bg-card p-6 text-sm text-destructive">Could not load cost centres. Please try again.</p>
       ) : (
