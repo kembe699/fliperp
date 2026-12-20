@@ -78,3 +78,37 @@ it('returns 403 for a user without sales.view permission', function () {
 
     $this->get("/api/v1/sales/{$saleId}/receipt")->assertStatus(403);
 });
+
+it('gives cashiers the second currency at today\'s rate, or null when none is set', function () {
+    $this->getJson('/api/v1/exchange-rates/second')->assertOk()->assertJsonPath('data', null);
+
+    \App\Models\ExchangeRate::create(['company_id' => $this->company->id, 'currency_code' => 'SSP', 'rate' => 4000, 'effective_date' => now()->subDays(10)->toDateString()]);
+    \App\Models\ExchangeRate::create(['company_id' => $this->company->id, 'currency_code' => 'SSP', 'rate' => 4500, 'effective_date' => now()->subDay()->toDateString()]);
+    // A rate that only starts tomorrow is not used yet.
+    \App\Models\ExchangeRate::create(['company_id' => $this->company->id, 'currency_code' => 'SSP', 'rate' => 9999, 'effective_date' => now()->addDay()->toDateString()]);
+
+    $this->getJson('/api/v1/exchange-rates/second')->assertOk()
+        ->assertJsonPath('data.currency_code', 'SSP')
+        ->assertJsonPath('data.rate', 4500);
+    $this->getJson('/api/v1/exchange-rates/second?date='.now()->subDays(5)->toDateString())->assertOk()
+        ->assertJsonPath('data.rate', 4000);
+});
+
+it('prints item prices and the total in the second currency on the receipt', function () {
+    \App\Models\ExchangeRate::create(['company_id' => $this->company->id, 'currency_code' => 'SSP', 'rate' => 4500, 'effective_date' => now()->subDay()->toDateString()]);
+    $saleId = ($this->createCompletedSale)();
+    $sale = \App\Models\Sale::with(['items.product', 'items.variant', 'payments.paymentType', 'branch', 'customer'])->findOrFail($saleId);
+    $second = app(\App\Services\Finance\ExchangeRateService::class)->secondCurrency($this->company->id, now()->toDateString());
+
+    $html = view('pdf.receipt', [
+        'sale' => $sale, 'company' => $this->company, 'branch' => $sale->branch, 'currencyCode' => $this->company->currency_code,
+        'second' => $second, 'barcodePng' => '', 'qrDataUri' => '', 'verificationCode' => '1',
+    ])->render();
+
+    expect($html)->toContain('Rate : 1 '.$this->company->currency_code.' = 4,500 SSP')
+        ->toContain('900,000.00')      // unit price 200 x 4500
+        ->toContain('1,800,000.00')    // line and sale total 400 x 4500
+        ->toContain('Total (SSP)');
+
+    $this->get("/api/v1/sales/{$saleId}/receipt")->assertOk();
+});

@@ -67,6 +67,38 @@ class ExchangeRateService
     }
 
     /**
+     * The second currency shown beside base-currency prices (POS, receipts):
+     * the other currency with a rate in force on $date. If several have one,
+     * the currency whose rate was set most recently. Null when none is set.
+     *
+     * @return array{currency_code: string, rate: float, effective_date: string}|null
+     */
+    public function secondCurrency(int $companyId, string $date): ?array
+    {
+        $base = $this->baseCurrency($companyId);
+        $codes = ExchangeRate::withoutGlobalScopes()
+            ->where('company_id', $companyId)
+            ->where('currency_code', '!=', $base)
+            ->whereDate('effective_date', '<=', $date)
+            ->distinct()
+            ->pluck('currency_code');
+
+        $best = null;
+        foreach ($codes as $code) {
+            $rate = $this->findRate($companyId, $code, $date);
+            if ($rate && (float) $rate->rate > 0 && (! $best || $rate->effective_date->gt($best->effective_date) || ($rate->effective_date->eq($best->effective_date) && $rate->id > $best->id))) {
+                $best = $rate;
+            }
+        }
+
+        return $best ? [
+            'currency_code' => $best->currency_code,
+            'rate' => (float) $best->rate,
+            'effective_date' => $best->effective_date->toDateString(),
+        ] : null;
+    }
+
+    /**
      * The rate row in force on $date: the latest on or before it. Null when
      * the currency has no rate that early. The base currency is not stored.
      */

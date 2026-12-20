@@ -88,6 +88,17 @@ class ExchangeRateController extends Controller
         ]);
     }
 
+    /** The second currency for POS prices and receipts on a date (today by default), or null. */
+    public function second(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['date' => ['nullable', 'date']]);
+
+        return $this->success($this->exchangeRateService->secondCurrency(
+            $request->user()->company_id,
+            $validated['date'] ?? now()->toDateString(),
+        ));
+    }
+
     public function currencies(): JsonResponse
     {
         return $this->success($this->exchangeRateService->ratedCurrencies());

@@ -39,3 +39,16 @@ export async function updateExchangeRate(id: number, values: Partial<ExchangeRat
 export async function deleteExchangeRate(id: number): Promise<void> {
   await api.delete(`/exchange-rates/${id}`)
 }
+
+export interface SecondCurrency {
+  currency_code: string
+  /** Units of this currency for 1 unit of the base currency. */
+  rate: number
+  effective_date: string
+}
+
+/** The other currency to show prices in (POS, receipts) on a date, or null when no rate is set. */
+export async function fetchSecondCurrency(date?: string): Promise<SecondCurrency | null> {
+  const { data } = await api.get<ApiResponse<SecondCurrency | null>>('/exchange-rates/second', { params: date ? { date } : {} })
+  return data.data
+}

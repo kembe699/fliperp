@@ -196,6 +196,9 @@ class SaleController extends Controller
 
         $sale->load(['items.product', 'items.variant', 'payments.paymentType', 'servedBy', 'branch', 'customer']);
         $company = Company::find($sale->company_id);
+        // Prices are also shown in the second currency, at the rate in force on the sale's date.
+        $second = app(\App\Services\Finance\ExchangeRateService::class)
+            ->secondCurrency($sale->company_id, ($sale->created_at ?? now())->toDateString());
 
         $verifyUrl = Url::withScheme(config('app.frontend_url'))."/verify/{$sale->id}";
 
@@ -225,21 +228,26 @@ class SaleController extends Controller
             'company' => $company,
             'branch' => $sale->branch,
             'currencyCode' => $company?->currency_code ?? 'USD',
+            'second' => $second,
             'barcodePng' => $barcodePng,
             'qrDataUri' => $qrDataUri,
             'verificationCode' => now()->format('YmdHis').random_int(100, 999),
-        ])->setPaper([0, 0, 226.77, $this->receiptHeightPoints($sale, $company)]);
+        ])->setPaper([0, 0, 226.77, $this->receiptHeightPoints($sale, $company, $second !== null)]);
 
         return $this->pdfResponse($pdf, "receipt-{$sale->reference_number}.pdf", $request->boolean('download'));
     }
 
-    protected function receiptHeightPoints(Sale $sale, ?Company $company): float
+    protected function receiptHeightPoints(Sale $sale, ?Company $company, bool $secondCurrency = false): float
     {
         $base = ($company?->documentLogoDataUri() ?? \App\Support\Brand::logoDataUri()) ? 462.0 : 432.0;
         $perItem = 26.0;
         $perPayment = 14.0;
 
         $height = $base + ($sale->items->count() * $perItem) + ($sale->payments->count() * $perPayment);
+        if ($secondCurrency) {
+            // One extra line per item, plus the second-currency total and the rate line.
+            $height += $sale->items->count() * 10.0 + 30.0;
+        }
 
         return max($height, 240.0);
     }

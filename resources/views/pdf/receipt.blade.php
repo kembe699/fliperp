@@ -123,6 +123,12 @@
             text-align: left;
         }
 
+        table.items tr.second-currency td {
+            font-size: 6.5pt;
+            color: #555;
+            padding-top: 0;
+        }
+
         table.items td.unit-col {
             text-align: center;
         }
@@ -224,8 +230,13 @@
             <td colspan="2">Printed : {{ now()->format('n/j/Y') }}</td>
         </tr>
         <tr>
-            <td colspan="2">Currency : {{ $currencyCode }}</td>
+            <td colspan="2">Currency : {{ $currencyCode }}@if ($second) / {{ $second['currency_code'] }}@endif</td>
         </tr>
+        @if ($second)
+            <tr>
+                <td colspan="2">Rate : 1 {{ $currencyCode }} = {{ rtrim(rtrim(number_format($second['rate'], 4), '0'), '.') }} {{ $second['currency_code'] }}</td>
+            </tr>
+        @endif
     </table>
 
     <div class="meta-row" style="margin-top: 4px;">
@@ -258,6 +269,13 @@
                     <td>{{ number_format((float) $item->unit_price, 2) }}</td>
                     <td>{{ number_format((float) $item->line_total, 2) }}</td>
                 </tr>
+                @if ($second)
+                    <tr class="second-currency">
+                        <td colspan="3" class="item-col">{{ $second['currency_code'] }}</td>
+                        <td>{{ number_format((float) $item->unit_price * $second['rate'], 2) }}</td>
+                        <td>{{ number_format((float) $item->line_total * $second['rate'], 2) }}</td>
+                    </tr>
+                @endif
             @endforeach
         </tbody>
     </table>
@@ -267,6 +285,12 @@
             <td>Total :</td>
             <td class="value">{{ $currencyCode }} {{ number_format((float) $sale->total_amount, 2) }}</td>
         </tr>
+        @if ($second)
+            <tr class="grand-total">
+                <td>Total ({{ $second['currency_code'] }}) :</td>
+                <td class="value">{{ $second['currency_code'] }} {{ number_format((float) $sale->total_amount * $second['rate'], 2) }}</td>
+            </tr>
+        @endif
         @forelse ($sale->payments as $payment)
             <tr>
                 <td>{{ $payment->paymentType?->name ?? 'Payment' }}</td>

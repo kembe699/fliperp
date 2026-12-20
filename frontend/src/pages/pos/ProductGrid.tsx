@@ -4,6 +4,7 @@ import { Search } from 'lucide-react'
 
 import { fetchActiveProducts, fetchCategories, fetchStockLevels } from '@/api/products'
 import { formatCurrency } from '@/lib/currency'
+import { useSecondCurrency } from '@/lib/second-currency'
 import { cn } from '@/lib/utils'
 
 import { Input } from '@/components/ui/input'
@@ -26,6 +27,7 @@ interface ProductGridProps {
 }
 
 export function ProductGrid({ warehouseId, onAddProduct, pharmacy = false }: ProductGridProps) {
+  const { format: formatSecond } = useSecondCurrency()
   const [search, setSearch] = useState('')
   const [categoryId, setCategoryId] = useState<number | null>(null)
 
@@ -174,7 +176,10 @@ export function ProductGrid({ warehouseId, onAddProduct, pharmacy = false }: Pro
                     </span>
                   )}
                   <div className="mt-1.5 flex items-center justify-between">
-                    <span className="text-sm font-semibold text-primary">{formatCurrency(product.selling_price)}</span>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="text-sm font-semibold text-primary">{formatCurrency(product.selling_price)}</span>
+                      {formatSecond && <span className="text-[11px] text-muted-foreground">{formatSecond(product.selling_price)}</span>}
+                    </span>
                     {product.track_inventory && stock !== undefined && (
                       <span className={cn('text-xs', outOfStock ? 'text-danger' : 'text-muted-foreground')}>
                         {outOfStock

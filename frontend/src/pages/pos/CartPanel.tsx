@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ChevronDown, ChevronUp, FileText, History, Minus, Paperclip, Plus, ShoppingCart, Stethoscope, Trash2 } from 'lucide-react'
 
 import { formatCurrency } from '@/lib/currency'
+import { useSecondCurrency } from '@/lib/second-currency'
 import { cn } from '@/lib/utils'
 import type { Customer } from '@/types/customer'
 import type { PatientDetails } from '@/types/sale'
@@ -68,6 +69,7 @@ export function CartPanel({
   hasSavedPrescription,
   onShowHistory,
 }: CartPanelProps) {
+  const { second, format: formatSecond } = useSecondCurrency()
   const [openLine, setOpenLine] = useState<string | null>(null)
   const [patientOpen, setPatientOpen] = useState(false)
   const subtotal = cartSubtotal(lines)
@@ -211,6 +213,7 @@ export function CartPanel({
                       <p className="text-xs text-muted-foreground">
                         {formatCurrency(line.unitPrice)} {line.unitName ? `per ${line.unitName}` : 'each'}
                         {line.discount > 0 ? ` · −${formatCurrency(line.discount)}` : ''}
+                        {formatSecond ? ` · ${formatSecond(lineTotal(line))}` : ''}
                       </p>
                     </button>
                     <div className="flex items-center gap-1">
@@ -322,6 +325,12 @@ export function CartPanel({
           <span>Total</span>
           <span>{formatCurrency(total)}</span>
         </div>
+        {second && formatSecond && (
+          <div className="flex justify-between text-sm font-semibold text-muted-foreground">
+            <span>Total in {second.currency_code}</span>
+            <span>{formatSecond(total)}</span>
+          </div>
+        )}
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">

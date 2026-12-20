@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Banknote, Clock, CreditCard, Landmark, Plus, Smartphone, Trash2, Wallet, type LucideIcon } from 'lucide-react'
 
 import { formatCurrency } from '@/lib/currency'
+import { useSecondCurrency } from '@/lib/second-currency'
 import { round2 } from '@/pages/pos/types'
 import type { PaymentType } from '@/types/pos'
 
@@ -41,6 +42,7 @@ function defaultPaymentTypeId(paymentTypes: PaymentType[]): number | null {
 }
 
 export function PaymentDialog({ open, onOpenChange, totalDue, paymentTypes: allPaymentTypes, allowPartial, isSubmitting, onComplete }: PaymentDialogProps) {
+  const { format: formatSecond } = useSecondCurrency()
   // Cash first (the usual way to pay), Credit last, the rest in between.
   const ORDER: Record<string, number> = { cash: 0, mobile_money: 1, card: 2, bank_transfer: 3, credit: 9 }
   const paymentTypes = allPaymentTypes
@@ -96,7 +98,10 @@ export function PaymentDialog({ open, onOpenChange, totalDue, paymentTypes: allP
 
         <div className="flex items-center justify-between rounded-xl border border-border bg-muted/40 px-5 py-4">
           <span className="text-sm font-medium text-muted-foreground">Total due</span>
-          <span className="text-2xl font-bold tabular-nums text-foreground">{formatCurrency(totalDue)}</span>
+          <span className="flex flex-col items-end">
+            <span className="text-2xl font-bold tabular-nums text-foreground">{formatCurrency(totalDue)}</span>
+            {formatSecond && <span className="text-sm font-medium tabular-nums text-muted-foreground">{formatSecond(totalDue)}</span>}
+          </span>
         </div>
 
         <div className="space-y-3">

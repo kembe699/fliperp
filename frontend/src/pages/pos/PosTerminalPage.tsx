@@ -12,6 +12,7 @@ import { uploadPrescription } from '@/api/pharmacy'
 import { useModules } from '@/hooks/use-modules'
 import { getApiErrorInfo } from '@/lib/api-errors'
 import { formatCurrency } from '@/lib/currency'
+import { useSecondCurrency } from '@/lib/second-currency'
 import { useAuthStore } from '@/lib/auth-store'
 import { printPdf } from '@/lib/pdf-print'
 import type { PatientDetails, Sale } from '@/types/sale'
@@ -29,6 +30,7 @@ import { CloseDrawerDialog } from '@/pages/pos/CloseDrawerDialog'
 import { FlipLoaderBlock } from '@/components/brand/FlipLoader'
 
 export function PosTerminalPage() {
+  const { format: formatSecond } = useSecondCurrency()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const user = useAuthStore((state) => state.user)
@@ -359,6 +361,7 @@ export function PosTerminalPage() {
               {cartItemCount} {cartItemCount === 1 ? 'item' : 'items'}
             </p>
             <p className="text-lg font-bold tabular-nums text-foreground">{formatCurrency(cartTotal(cart))}</p>
+            {formatSecond && <p className="text-xs tabular-nums text-muted-foreground">{formatSecond(cartTotal(cart))}</p>}
           </div>
           <Button onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="gap-1.5">
             <ShoppingCart className="h-4 w-4" />
