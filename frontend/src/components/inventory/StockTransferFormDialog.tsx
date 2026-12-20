@@ -113,7 +113,7 @@ export function StockTransferFormDialog({ open, onOpenChange }: { open: boolean;
               <div key={row.key} className="flex items-center gap-2">
                 <div className="flex-1">
                   <SearchableSelect
-                    options={(products ?? []).map((product) => ({ value: String(product.id), label: product.name, sublabel: product.sku }))}
+                    options={(products ?? []).map((product) => ({ value: String(product.id), label: product.name, sublabel: product.sku ?? undefined }))}
                     value={row.product_id ? String(row.product_id) : null}
                     onChange={(value) => updateRow(row.key, { product_id: value ? Number(value) : null })}
                     placeholder="Select product"

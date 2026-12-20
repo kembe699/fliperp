@@ -34,7 +34,7 @@ import { ProductImage } from '@/components/inventory/ProductImage'
 
 const productSchema = z.object({
   name: z.string().min(1, 'Name is required'),
-  sku: z.string().min(1, 'SKU is required'),
+  sku: z.string(),
   barcode: z.string().optional().or(z.literal('')),
   description: z.string().optional().or(z.literal('')),
   category_id: z.string().min(1, 'Category is required'),
@@ -174,7 +174,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
     mutationFn: async (values: ProductFormSchema) => {
       const payload = {
         name: values.name,
-        sku: values.sku,
+        sku: values.sku.trim() || null,
         barcode: values.barcode || null,
         description: values.description || null,
         category_id: Number(values.category_id),
@@ -279,7 +279,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
               {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="sku" required>SKU</Label>
+              <Label htmlFor="sku">SKU</Label>
               <Input id="sku" {...register('sku')} />
               {errors.sku && <p className="text-xs text-destructive">{errors.sku.message}</p>}
             </div>

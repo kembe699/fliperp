@@ -51,7 +51,7 @@ export function ProductGrid({ warehouseId, onAddProduct, pharmacy = false }: Pro
       .filter((product) =>
         term
           ? product.name.toLowerCase().includes(term) ||
-            product.sku.toLowerCase().includes(term) ||
+            (product.sku ?? "").toLowerCase().includes(term) ||
             (product.generic_name ?? '').toLowerCase().includes(term) ||
             (product.barcode ?? '').toLowerCase() === term ||
             (product.units ?? []).some((unit) => (unit.barcode ?? '').toLowerCase() === term)
@@ -66,7 +66,7 @@ export function ProductGrid({ warehouseId, onAddProduct, pharmacy = false }: Pro
     if (!code) return
     for (const product of products ?? []) {
       if (!product.is_active) continue
-      if ((product.barcode ?? '').toLowerCase() === code || product.sku.toLowerCase() === code) {
+      if ((product.barcode ?? '').toLowerCase() === code || (product.sku ?? "").toLowerCase() === code) {
         onAddProduct(product.id, null)
         setSearch('')
         return

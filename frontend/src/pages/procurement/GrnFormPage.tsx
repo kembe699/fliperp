@@ -183,7 +183,7 @@ export function GrnFormPage() {
             <div key={row.key} className="flex flex-wrap items-center gap-2 border-b border-border pb-3 last:border-0 sm:flex-nowrap sm:border-0 sm:pb-0">
               <div className="w-full sm:w-auto sm:flex-1">
                 <SearchableSelect
-                  options={(products ?? []).map((product) => ({ value: String(product.id), label: product.name, sublabel: product.sku }))}
+                  options={(products ?? []).map((product) => ({ value: String(product.id), label: product.name, sublabel: product.sku ?? undefined }))}
                   value={row.product_id ? String(row.product_id) : null}
                   onChange={(value) => updateRow(row.key, { product_id: value ? Number(value) : null })}
                   placeholder="Select product"

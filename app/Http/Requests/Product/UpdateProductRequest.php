@@ -22,7 +22,7 @@ class UpdateProductRequest extends FormRequest
             'department_id' => ['sometimes', 'required', Rule::exists('departments', 'id')->where('company_id', $companyId)],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'sku' => [
-                'sometimes', 'required', 'string', 'max:100',
+                'nullable', 'string', 'max:100',
                 Rule::unique('products', 'sku')->where('company_id', $companyId)->ignore($product),
             ],
             'barcode' => ['nullable', 'string', 'max:100'],

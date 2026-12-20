@@ -33,7 +33,7 @@ export interface Product {
   category_id: number
   department_id: number | null
   name: string
-  sku: string
+  sku: string | null
   barcode: string | null
   description: string | null
   unit_of_measure_id: number
@@ -65,7 +65,7 @@ export interface ProductFormValues {
   category_id: number
   department_id: number
   name: string
-  sku: string
+  sku: string | null
   barcode?: string | null
   description?: string | null
   unit_of_measure_id: number

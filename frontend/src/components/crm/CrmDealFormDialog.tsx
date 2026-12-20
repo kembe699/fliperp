@@ -72,7 +72,7 @@ export function CrmDealFormDialog({ open, onOpenChange, stages, defaultStageId }
     ...(products ?? []).map((product) => ({
       value: `${PRODUCT_PREFIX}${product.id}`,
       label: product.name,
-      sublabel: `${product.sku} · ${formatCurrency(product.selling_price)}`,
+      sublabel: [product.sku, formatCurrency(product.selling_price)].filter(Boolean).join(" · "),
     })),
   ]
 

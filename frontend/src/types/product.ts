@@ -3,7 +3,7 @@ export interface Product {
   company_id: number
   category_id: number
   name: string
-  sku: string
+  sku: string | null
   barcode: string | null
   description: string | null
   unit_of_measure_id: number
@@ -43,7 +43,7 @@ export interface StockLevel {
   id: number
   product_id: number
   product_name: string
-  product_sku: string
+  product_sku: string | null
   reorder_level: number
   product_variant_id: number | null
   warehouse_id: number

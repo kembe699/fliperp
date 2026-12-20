@@ -84,7 +84,7 @@ export function LineItemsEditor({
 
   const pickerOptions = useMemo(
     () => [
-      ...allProducts.map((product) => ({ value: `${PRODUCT_PREFIX}${product.id}`, label: product.name, sublabel: product.sku })),
+      ...allProducts.map((product) => ({ value: `${PRODUCT_PREFIX}${product.id}`, label: product.name, sublabel: product.sku ?? undefined })),
       ...(services ?? []).map((service) => ({ value: `${SERVICE_PREFIX}${service.id}`, label: service.name, sublabel: 'Service' })),
     ],
     [allProducts, services],

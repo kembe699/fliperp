@@ -20,7 +20,7 @@ class StoreProductRequest extends FormRequest
             'category_id' => ['required', Rule::exists('categories', 'id')->where('company_id', $companyId)],
             'department_id' => ['required', Rule::exists('departments', 'id')->where('company_id', $companyId)],
             'name' => ['required', 'string', 'max:255'],
-            'sku' => ['required', 'string', 'max:100', Rule::unique('products', 'sku')->where('company_id', $companyId)],
+            'sku' => ['nullable', 'string', 'max:100', Rule::unique('products', 'sku')->where('company_id', $companyId)],
             'barcode' => ['nullable', 'string', 'max:100'],
             'description' => ['nullable', 'string'],
             'unit_of_measure_id' => ['required', Rule::exists('units_of_measure', 'id')->where('company_id', $companyId)],

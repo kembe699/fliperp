@@ -85,3 +85,30 @@ it('prevents deleting a product that has stock movements', function () {
 
     $this->assertDatabaseHas('products', ['id' => $product->id, 'deleted_at' => null]);
 });
+
+it('saves products without a SKU, and two of them do not clash', function () {
+    $category = createCategory($this->company);
+    $unit = createUnitOfMeasure($this->company);
+    $department = \App\Models\Department::create(['company_id' => $this->company->id, 'name' => 'Shop']);
+    $base = [
+        'category_id' => $category->id,
+        'department_id' => $department->id,
+        'unit_of_measure_id' => $unit->id,
+        'cost_price' => 500,
+        'selling_price' => 1000,
+    ];
+
+    $this->postJson('/api/v1/products', $base + ['name' => 'Soap'])
+        ->assertCreated()->assertJsonPath('data.sku', null);
+    $this->postJson('/api/v1/products', $base + ['name' => 'Salt', 'sku' => ''])
+        ->assertCreated()->assertJsonPath('data.sku', null);
+
+    // A SKU can still be given, and still has to be unique within the company.
+    $withSku = $this->postJson('/api/v1/products', $base + ['name' => 'Rice', 'sku' => 'RICE-1'])->assertCreated();
+    $this->postJson('/api/v1/products', $base + ['name' => 'Rice 2', 'sku' => 'RICE-1'])
+        ->assertUnprocessable()->assertJsonValidationErrors('sku');
+
+    // Clearing the SKU on an existing product works too.
+    $this->putJson('/api/v1/products/'.$withSku->json('data.id'), ['sku' => null])
+        ->assertOk()->assertJsonPath('data.sku', null);
+});

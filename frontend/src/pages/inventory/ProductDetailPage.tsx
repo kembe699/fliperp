@@ -62,7 +62,7 @@ export function ProductDetailPage() {
           <div className="grid flex-1 grid-cols-2 gap-6 sm:grid-cols-4">
             <div>
               <p className="text-xs font-semibold uppercase text-muted-foreground">SKU</p>
-              <p className="mt-1 text-sm font-medium text-foreground">{product.sku}</p>
+              <p className="mt-1 text-sm font-medium text-foreground">{product.sku || "—"}</p>
             </div>
             <div>
               <p className="text-xs font-semibold uppercase text-muted-foreground">Cost Price</p>

@@ -226,7 +226,7 @@ export function PurchaseOrderFormPage() {
               <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 <div className="w-full sm:w-auto sm:flex-1">
                   <SearchableSelect
-                    options={(products ?? []).map((product) => ({ value: String(product.id), label: product.name, sublabel: product.sku }))}
+                    options={(products ?? []).map((product) => ({ value: String(product.id), label: product.name, sublabel: product.sku ?? undefined }))}
                     value={row.product_id ? String(row.product_id) : null}
                     onChange={(value) => chooseProduct(row, products?.find((product) => String(product.id) === value))}
                     placeholder="Select product"

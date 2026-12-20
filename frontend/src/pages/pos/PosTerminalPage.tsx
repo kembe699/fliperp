@@ -109,7 +109,7 @@ export function PosTerminalPage() {
           key,
           productId: product.id,
           productName: product.name + (pharmacy && product.strength ? ` ${product.strength}` : ''),
-          sku: product.sku,
+          sku: product.sku ?? "",
           unitPrice: Number(unit ? unit.selling_price : product.selling_price),
           quantity: 1,
           taxRateId: product.tax_rate_id,
