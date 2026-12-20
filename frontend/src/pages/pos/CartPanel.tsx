@@ -195,7 +195,7 @@ export function CartPanel({
               const expanded = openLine === line.key
               return (
                 <li key={line.key} className="p-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-start gap-2">
                     <button
                       type="button"
                       className="min-w-0 flex-1 text-left"
@@ -203,51 +203,14 @@ export function CartPanel({
                       aria-expanded={expanded}
                       title="Pack size, discount and dosage"
                     >
-                      <p className="flex items-center gap-1 truncate text-sm font-medium text-foreground">
-                        <span className="truncate">{line.productName}</span>
+                      <p className="text-sm font-medium leading-snug text-foreground [overflow-wrap:anywhere]">
+                        {line.productName}
                         {pharmacy && (line.requiresPrescription || line.isControlled) && (
-                          <span className={cn('shrink-0 rounded px-1 text-[9px] font-bold uppercase', line.isControlled ? 'bg-danger-bg text-danger' : 'bg-warning-bg text-warning')}>Rx</span>
+                          <span className={cn('ml-1 inline-block rounded px-1 align-middle text-[9px] font-bold uppercase', line.isControlled ? 'bg-danger-bg text-danger' : 'bg-warning-bg text-warning')}>Rx</span>
                         )}
-                        {expanded ? <ChevronUp className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatCurrency(line.unitPrice)} {line.unitName ? `per ${line.unitName}` : 'each'}
-                        {line.discount > 0 ? ` · −${formatCurrency(line.discount)}` : ''}
-                        {formatSecond ? ` · ${formatSecond(lineTotal(line))}` : ''}
+                        {expanded ? <ChevronUp className="ml-1 inline h-3.5 w-3.5 align-middle text-muted-foreground" /> : <ChevronDown className="ml-1 inline h-3.5 w-3.5 align-middle text-muted-foreground" />}
                       </p>
                     </button>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onUpdateLine(line.key, { quantity: Math.max(1, line.quantity - 1) })}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-accent"
-                        aria-label="Less"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        min="0.01"
-                        step="any"
-                        aria-label="Quantity"
-                        className="h-7 w-11 rounded-md border border-border bg-transparent text-center text-sm font-medium"
-                        value={qtyLabel(line.quantity)}
-                        onChange={(e) => {
-                          const value = Number(e.target.value)
-                          if (value > 0) onUpdateLine(line.key, { quantity: value })
-                        }}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => onUpdateLine(line.key, { quantity: line.quantity + 1 })}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-accent"
-                        aria-label="More"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <span className="w-20 shrink-0 text-right text-sm font-semibold">{formatCurrency(lineTotal(line))}</span>
                     <button
                       type="button"
                       onClick={() => onRemove(line.key)}
@@ -256,6 +219,51 @@ export function CartPanel({
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
+                  </div>
+                  <div className="mt-1.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0 text-xs text-muted-foreground">
+                      <p>
+                        {formatCurrency(line.unitPrice)} {line.unitName ? `per ${line.unitName}` : 'each'}
+                      </p>
+                      {line.discount > 0 && <p>Discount −{formatCurrency(line.discount)}</p>}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => onUpdateLine(line.key, { quantity: Math.max(1, line.quantity - 1) })}
+                          className="flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-accent"
+                          aria-label="Less"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min="0.01"
+                          step="any"
+                          aria-label="Quantity"
+                          className="h-7 w-11 rounded-md border border-border bg-transparent text-center text-sm font-medium"
+                          value={qtyLabel(line.quantity)}
+                          onChange={(e) => {
+                            const value = Number(e.target.value)
+                            if (value > 0) onUpdateLine(line.key, { quantity: value })
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onUpdateLine(line.key, { quantity: line.quantity + 1 })}
+                          className="flex h-7 w-7 items-center justify-center rounded-md border border-border hover:bg-accent"
+                          aria-label="More"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="min-w-[5.5rem] text-right">
+                        <p className="text-sm font-semibold tabular-nums text-foreground">{formatCurrency(lineTotal(line))}</p>
+                        {formatSecond && <p className="text-xs tabular-nums text-muted-foreground">{formatSecond(lineTotal(line))}</p>}
+                      </div>
+                    </div>
                   </div>
 
                   {expanded && (
