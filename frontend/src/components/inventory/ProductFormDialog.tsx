@@ -330,7 +330,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
           control={control}
           name="category_id"
           render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
+            <Select value={field.value} onValueChange={(value) => value && field.onChange(value)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select category" />
               </SelectTrigger>
@@ -352,7 +352,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
           control={control}
           name="department_id"
           render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
+            <Select value={field.value} onValueChange={(value) => value && field.onChange(value)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select department" />
               </SelectTrigger>
@@ -400,7 +400,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
           control={control}
           name="unit_of_measure_id"
           render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
+            <Select value={field.value} onValueChange={(value) => value && field.onChange(value)}>
               <SelectTrigger>
                 <SelectValue placeholder="Select unit" />
               </SelectTrigger>
@@ -530,7 +530,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
             control={control}
             name="opening_warehouse_id"
             render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange}>
+              <Select value={field.value} onValueChange={(value) => value && field.onChange(value)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select warehouse" />
                 </SelectTrigger>
