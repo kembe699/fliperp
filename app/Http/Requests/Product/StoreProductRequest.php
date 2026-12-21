@@ -45,6 +45,13 @@ class StoreProductRequest extends FormRequest
             'units.*.factor' => ['required', 'numeric', 'gt:0', 'max:1000000'],
             'units.*.selling_price' => ['required', 'numeric', 'min:0'],
             'units.*.barcode' => ['nullable', 'string', 'max:100'],
+            // Stock already on the shelf when the product is added. Goes into
+            // the warehouse given (the default one if none) and is booked at
+            // cost: Dr Inventory, Cr Opening Balance Equity.
+            'opening_stock' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'opening_warehouse_id' => ['nullable', Rule::exists('warehouses', 'id')->where('company_id', $companyId)],
+            'opening_batch_number' => ['nullable', 'string', 'max:100'],
+            'opening_expiry_date' => ['nullable', 'date'],
         ];
     }
 }

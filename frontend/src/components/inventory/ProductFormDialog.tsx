@@ -13,6 +13,7 @@ import {
   deleteProductVariant,
   fetchCategories,
   fetchUnitsOfMeasure,
+  fetchWarehouses,
   updateProduct,
   uploadProductImage,
 } from '@/api/inventory'
@@ -54,6 +55,10 @@ const productSchema = z.object({
   requires_prescription: z.boolean(),
   is_controlled: z.boolean(),
   track_batches: z.boolean(),
+  opening_stock: z.number({ error: 'Enter a number (0 if none)' }).min(0, 'Cannot be negative'),
+  opening_warehouse_id: z.string(),
+  opening_batch_number: z.string(),
+  opening_expiry_date: z.string(),
 })
 
 interface PackRow {
@@ -89,6 +94,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
   const { data: departments } = useQuery({ queryKey: ['departments'], queryFn: fetchDepartments, enabled: open })
   const { data: units } = useQuery({ queryKey: ['units-of-measure'], queryFn: fetchUnitsOfMeasure, enabled: open })
   const { data: taxRates } = useQuery({ queryKey: ['tax-rates'], queryFn: fetchTaxRates, enabled: open })
+  const { data: warehouses } = useQuery({ queryKey: ['warehouses'], queryFn: fetchWarehouses, enabled: open && !isEdit })
 
   const {
     register,
@@ -96,6 +102,8 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
     control,
     reset,
     setError,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormSchema>({
     resolver: zodResolver(productSchema),
@@ -104,6 +112,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
       tax_rate_id: undefined, cost_price: 0, selling_price: 0, reorder_level: 0, track_inventory: true, is_active: true,
       generic_name: '', strength: '', dosage_form: '', manufacturer: '', default_dosage: '',
       requires_prescription: false, is_controlled: false, track_batches: false,
+      opening_stock: 0, opening_warehouse_id: '', opening_batch_number: '', opening_expiry_date: '',
     },
   })
 
@@ -139,6 +148,10 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
       requires_prescription: product?.requires_prescription ?? false,
       is_controlled: product?.is_controlled ?? false,
       track_batches: product?.track_batches ?? false,
+      opening_stock: 0,
+      opening_warehouse_id: '',
+      opening_batch_number: '',
+      opening_expiry_date: '',
     })
     setPacks(
       (product?.units ?? []).map((unit) => ({
@@ -155,6 +168,19 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
     setImageUrlInput(product?.image_url ?? '')
     setRemoveExistingImage(false)
   }, [open, product, initialName, reset])
+
+  // Opening stock goes into the default warehouse unless another is picked.
+  const openingWarehouseId = watch('opening_warehouse_id')
+  useEffect(() => {
+    if (!open || isEdit || openingWarehouseId || !warehouses?.length) return
+    const preferred = warehouses.find((w) => w.is_default) ?? warehouses[0]
+    setValue('opening_warehouse_id', String(preferred.id))
+  }, [open, isEdit, openingWarehouseId, warehouses, setValue])
+  const trackInventory = watch('track_inventory')
+  const trackBatches = watch('track_batches')
+  const openingStock = watch('opening_stock')
+  const costPrice = watch('cost_price')
+  const showOpening = !isEdit && trackInventory
 
   const handleFileSelect = (file: File | null) => {
     setImageFile(file)
@@ -207,6 +233,18 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
                 })),
             }
           : {}),
+      }
+      if (showOpening && values.opening_stock > 0) {
+        Object.assign(payload, {
+          opening_stock: values.opening_stock,
+          opening_warehouse_id: values.opening_warehouse_id ? Number(values.opening_warehouse_id) : null,
+          ...(pharmacy && values.track_batches
+            ? {
+                opening_batch_number: values.opening_batch_number.trim() || null,
+                opening_expiry_date: values.opening_expiry_date || null,
+              }
+            : {}),
+        })
       }
       const saved = isEdit ? await updateProduct(product!.id, payload) : await createProduct(payload)
 
@@ -486,6 +524,61 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
               Active
             </label>
           </div>
+
+          {showOpening && (
+            <div className="space-y-3 rounded-xl border border-border p-4">
+              <div>
+                <p className="text-sm font-semibold text-foreground">Opening stock</p>
+                <p className="text-xs text-muted-foreground">Stock you already have. Leave at 0 if none.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="opening_stock">Quantity on hand</Label>
+                  <Input id="opening_stock" type="number" step="0.01" min="0" {...register('opening_stock', { valueAsNumber: true })} />
+                  {errors.opening_stock && <p className="text-xs text-destructive">{errors.opening_stock.message}</p>}
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Warehouse</Label>
+                  <Controller
+                    control={control}
+                    name="opening_warehouse_id"
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select warehouse" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {warehouses?.map((w) => (
+                            <SelectItem key={w.id} value={String(w.id)}>
+                              {w.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  {errors.opening_warehouse_id && <p className="text-xs text-destructive">{errors.opening_warehouse_id.message}</p>}
+                </div>
+                {pharmacy && trackBatches && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="opening_batch_number">Batch number</Label>
+                      <Input id="opening_batch_number" {...register('opening_batch_number')} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="opening_expiry_date">Expiry date</Label>
+                      <Input id="opening_expiry_date" type="date" {...register('opening_expiry_date')} />
+                    </div>
+                  </>
+                )}
+              </div>
+              {openingStock > 0 && costPrice > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Value at cost: {formatCurrency(openingStock * costPrice)}. Posted to Inventory against Opening Balance Equity.
+                </p>
+              )}
+            </div>
+          )}
 
           {pharmacy && (
             <div className="space-y-4 rounded-xl border border-border p-4">

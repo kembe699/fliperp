@@ -86,6 +86,11 @@ export interface ProductFormValues {
   track_batches?: boolean
   default_dosage?: string | null
   units?: ProductPackUnit[]
+  /** New products only: stock already on the shelf, booked at cost. */
+  opening_stock?: number
+  opening_warehouse_id?: number | null
+  opening_batch_number?: string | null
+  opening_expiry_date?: string | null
 }
 
 /** A pack size the product is also sold in: factor = how many base units it holds. */

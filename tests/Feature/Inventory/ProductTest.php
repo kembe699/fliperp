@@ -112,3 +112,46 @@ it('saves products without a SKU, and two of them do not clash', function () {
     $this->putJson('/api/v1/products/'.$withSku->json('data.id'), ['sku' => null])
         ->assertOk()->assertJsonPath('data.sku', null);
 });
+
+it('puts opening stock from the new product form into the default warehouse and books it at cost', function () {
+    seedChartOfAccounts($this->company);
+    $this->warehouse->update(['is_default' => true]);
+    $category = createCategory($this->company);
+    $unit = createUnitOfMeasure($this->company);
+    $department = \App\Models\Department::create(['company_id' => $this->company->id, 'name' => 'Shop']);
+    $base = [
+        'category_id' => $category->id, 'department_id' => $department->id, 'unit_of_measure_id' => $unit->id,
+        'cost_price' => 2.5, 'selling_price' => 4,
+    ];
+
+    $id = $this->postJson('/api/v1/products', $base + ['name' => 'Paracetamol 500mg', 'opening_stock' => 40])
+        ->assertCreated()->json('data.id');
+
+    expect((float) \App\Models\StockLevel::where('product_id', $id)->where('warehouse_id', $this->warehouse->id)->value('quantity_on_hand'))->toEqual(40.0);
+    $movement = StockMovement::where('product_id', $id)->sole();
+    expect($movement->reference_type)->toBe('opening_stock')->and((float) $movement->quantity)->toEqual(40.0);
+
+    $entry = \App\Models\JournalEntry::where('source_module', 'inventory')->where('source_id', $id)->sole();
+    expect($entry->status)->toBe('posted');
+    $lines = $entry->lines()->with('account')->get()->mapWithKeys(fn ($l) => [$l->account->code => [(float) $l->debit, (float) $l->credit]]);
+    expect($lines['1200'])->toEqual([100.0, 0.0])->and($lines['3900'])->toEqual([0.0, 100.0]);
+
+    // No opening stock: no movement, no journal.
+    $none = $this->postJson('/api/v1/products', $base + ['name' => 'Ibuprofen', 'opening_stock' => 0])->assertCreated()->json('data.id');
+    expect(StockMovement::where('product_id', $none)->exists())->toBeFalse()
+        ->and(\App\Models\JournalEntry::where('source_module', 'inventory')->where('source_id', $none)->exists())->toBeFalse();
+
+    // Batch-tracked: lands in the named batch with its expiry.
+    $batched = $this->postJson('/api/v1/products', $base + [
+        'name' => 'Amoxicillin 250mg', 'track_batches' => true, 'opening_stock' => 12,
+        'opening_batch_number' => 'AMX-01', 'opening_expiry_date' => '2028-03-31',
+    ])->assertCreated()->json('data.id');
+    $batch = \App\Models\StockBatch::where('product_id', $batched)->sole();
+    expect($batch->batch_number)->toBe('AMX-01')->and((float) $batch->quantity_on_hand)->toEqual(12.0)
+        ->and($batch->expiry_date->toDateString())->toBe('2028-03-31');
+
+    // Not tracked: refused, nothing saved.
+    $this->postJson('/api/v1/products', $base + ['name' => 'Service fee', 'track_inventory' => false, 'opening_stock' => 5])
+        ->assertUnprocessable()->assertJsonValidationErrors('opening_stock');
+    $this->assertDatabaseMissing('products', ['name' => 'Service fee']);
+});

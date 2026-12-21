@@ -6,7 +6,12 @@ use Illuminate\Support\Facades\DB;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\StockMovement;
+use App\Models\Warehouse;
+use App\Services\Finance\JournalEntryService;
+use App\Services\Finance\ProductAccountResolver;
+use App\Services\Finance\SystemAccountService;
 use App\Services\Media\ImageUploadService;
+use Illuminate\Support\Str;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
@@ -14,7 +19,14 @@ use Illuminate\Validation\ValidationException;
 
 class ProductService
 {
-    public function __construct(protected ImageUploadService $imageUploadService) {}
+    public const OPENING_FIELDS = ['opening_stock', 'opening_warehouse_id', 'opening_batch_number', 'opening_expiry_date'];
+
+    public function __construct(
+        protected ImageUploadService $imageUploadService,
+        protected StockMovementService $stockMovementService,
+        protected JournalEntryService $journalEntryService,
+        protected SystemAccountService $systemAccounts,
+    ) {}
 
     public function paginate(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
@@ -41,14 +53,75 @@ class ProductService
     public function create(array $data): Product
     {
         return DB::transaction(function () use ($data) {
-            $product = Product::create(collect($data)->except('units')->all());
+            $product = Product::create(collect($data)->except(['units', ...self::OPENING_FIELDS])->all());
 
             if (array_key_exists('units', $data)) {
                 $this->syncUnits($product, $data['units'] ?? []);
             }
 
+            if ((float) ($data['opening_stock'] ?? 0) > 0) {
+                $this->recordOpeningStock($product, $data);
+            }
+
             return $product->load('units');
         });
+    }
+
+    /**
+     * Puts the stock already on the shelf into a warehouse and books its value
+     * at cost: Dr the product's inventory account, Cr Opening Balance Equity.
+     */
+    protected function recordOpeningStock(Product $product, array $data): void
+    {
+        $quantity = round((float) $data['opening_stock'], 2);
+        $product->refresh(); // database defaults (track_inventory) for fields not sent
+
+        if (! $product->track_inventory) {
+            throw ValidationException::withMessages([
+                'opening_stock' => ['Turn on Track Inventory to add opening stock.'],
+            ]);
+        }
+
+        $warehouseId = $data['opening_warehouse_id'] ?? null;
+        $warehouseId ??= Warehouse::query()->where('is_default', true)->value('id')
+            ?? Warehouse::query()->orderBy('id')->value('id');
+        if (! $warehouseId) {
+            throw ValidationException::withMessages([
+                'opening_warehouse_id' => ['Add a warehouse first (Inventory > Warehouses) to hold the opening stock.'],
+            ]);
+        }
+
+        $this->stockMovementService->record([
+            'product_id' => $product->id,
+            'warehouse_id' => $warehouseId,
+            // The movement types are a fixed database enum: opening stock is an adjustment.
+            'movement_type' => 'adjustment',
+            'quantity' => $quantity,
+            'reference_type' => 'opening_stock',
+            'reference_id' => $product->id,
+            'reason' => 'Opening stock',
+            'batch_number' => $data['opening_batch_number'] ?? null,
+            'expiry_date' => $data['opening_expiry_date'] ?? null,
+            'unit_cost' => $product->cost_price,
+        ]);
+
+        $value = round($quantity * (float) $product->cost_price, 2);
+        if ($value <= 0) {
+            return;
+        }
+
+        $accounts = (new ProductAccountResolver)->forProduct($product->company_id, $product->id);
+        $this->journalEntryService->postModuleEntry([
+            'reference_number' => 'OPST-'.$product->id.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(3)),
+            'entry_date' => now()->toDateString(),
+            'description' => "Opening stock: {$product->name} ({$quantity} at cost)",
+            'source_module' => 'inventory',
+            'source_id' => $product->id,
+            'lines' => [
+                ['account_id' => $accounts['inventory'], 'debit' => $value, 'credit' => 0, 'description' => 'Opening stock', 'department_id' => $accounts['department_id']],
+                ['account_id' => $this->systemAccounts->account($product->company_id, 'opening_balance_equity')->id, 'debit' => 0, 'credit' => $value, 'description' => "Opening stock: {$product->name}", 'department_id' => $accounts['department_id']],
+            ],
+        ]);
     }
 
     public function update(Product $product, array $data): Product
