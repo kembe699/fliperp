@@ -50,6 +50,7 @@ import { QuotationDetailPage } from '@/pages/quotations/QuotationDetailPage'
 
 import { ProductsListPage } from '@/pages/inventory/ProductsListPage'
 import { ProductDetailPage } from '@/pages/inventory/ProductDetailPage'
+import { ProductFormPage } from '@/pages/inventory/ProductFormPage'
 import { CategoriesPage } from '@/pages/inventory/CategoriesPage'
 import { UnitsOfMeasurePage } from '@/pages/inventory/UnitsOfMeasurePage'
 import { WarehousesPage } from '@/pages/inventory/WarehousesPage'
@@ -305,6 +306,8 @@ function App() {
           <Route path="/quotations/:id" element={<QuotationDetailPage />} />
 
           <Route path="/products" element={<ProductsListPage />} />
+          <Route path="/products/new" element={<ProductFormPage />} />
+          <Route path="/products/:id/edit" element={<ProductFormPage />} />
           <Route path="/products/:id" element={<ProductDetailPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/units-of-measure" element={<UnitsOfMeasurePage />} />

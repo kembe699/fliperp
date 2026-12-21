@@ -81,9 +81,11 @@ interface ProductFormDialogProps {
   initialName?: string
   /** Called with the saved product, e.g. to add a just-created item to an order. */
   onSaved?: (product: Product) => void
+  /** Render the form on its own page instead of in a pop-up. */
+  asPage?: boolean
 }
 
-export function ProductFormDialog({ open, onOpenChange, product, initialName, onSaved }: ProductFormDialogProps) {
+export function ProductFormDialog({ open, onOpenChange, product, initialName, onSaved, asPage = false }: ProductFormDialogProps) {
   const queryClient = useQueryClient()
   const isEdit = !!product
   const { hasModule } = useModules()
@@ -261,7 +263,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
       toast.success(isEdit ? 'Product updated' : 'Product created')
       queryClient.invalidateQueries({ queryKey: ['products'] })
       onSaved?.(saved)
-      onOpenChange(false)
+      if (!asPage) onOpenChange(false)
     },
     onError: (error) => {
       const info = getApiErrorInfo(error)
@@ -302,13 +304,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
     onError: (error) => toast.error(getApiErrorInfo(error).message),
   })
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] max-w-2xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Product' : 'New Product'}</DialogTitle>
-        </DialogHeader>
-
+  const form = (
         <form onSubmit={handleSubmit((values) => mutation.mutate(values))} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
@@ -720,6 +716,17 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
             </Button>
           </DialogFooter>
         </form>
+  )
+
+  if (asPage) return form
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[92dvh] max-w-4xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{isEdit ? 'Edit Product' : 'New Product'}</DialogTitle>
+        </DialogHeader>
+        {form}
       </DialogContent>
     </Dialog>
   )

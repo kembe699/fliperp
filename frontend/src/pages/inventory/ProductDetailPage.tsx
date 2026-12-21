@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
+import { Pencil } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 
 import { fetchProduct, fetchStockLevels } from '@/api/inventory'
@@ -10,6 +11,8 @@ import { MOVEMENT_TYPE_VARIANT } from '@/components/sales/inventory-status-varia
 import type { StockMovement } from '@/types/inventory'
 
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Button } from '@/components/ui/button'
+import { usePermissions } from '@/hooks/use-permissions'
 import { Card, CardContent } from '@/components/ui/card'
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable'
 import { StatusBadge } from '@/components/shared/StatusBadge'
@@ -20,6 +23,8 @@ export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>()
   const productId = Number(id)
   const [page, setPage] = useState(1)
+  const navigate = useNavigate()
+  const { can } = usePermissions()
 
   const { data: product, isLoading } = useQuery({ queryKey: ['product', productId], queryFn: () => fetchProduct(productId), enabled: !!productId })
   const { data: stockLevels } = useQuery({ queryKey: ['stock-levels-product', productId], queryFn: () => fetchStockLevels({ product_id: productId }), enabled: !!productId })
@@ -54,7 +59,18 @@ export function ProductDetailPage() {
 
   return (
     <div>
-      <PageHeader parent="Products" title={product.name} />
+      <PageHeader
+        parent="Products"
+        title={product.name}
+        action={
+          can('products.update') ? (
+            <Button variant="outline" onClick={() => navigate(`/products/${product.id}/edit`)}>
+              <Pencil className="h-4 w-4" />
+              Edit
+            </Button>
+          ) : undefined
+        }
+      />
 
       <Card className="mb-6">
         <CardContent className="flex gap-6 p-6">

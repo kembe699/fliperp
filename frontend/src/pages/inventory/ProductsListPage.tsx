@@ -19,7 +19,6 @@ import { StatusBadge } from '@/components/shared/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { ExportCsvButton } from '@/components/shared/ExportCsvButton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { ProductFormDialog } from '@/components/inventory/ProductFormDialog'
 import { ProductImage } from '@/components/inventory/ProductImage'
 
 const pillTrigger = 'h-8 w-40 text-sm'
@@ -35,8 +34,6 @@ export function ProductsListPage() {
   const [lowStockOnly, setLowStockOnly] = useState(false)
   const [search, setSearch] = useState('')
 
-  const [formOpen, setFormOpen] = useState(false)
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
 
   const { data: categories } = useQuery({ queryKey: ['categories'], queryFn: fetchCategories })
   const { data: departments } = useQuery({ queryKey: ['departments'], queryFn: fetchDepartments })
@@ -96,7 +93,7 @@ export function ProductsListPage() {
   ]
 
   const rowActions: (row: Product) => DataTableRowAction<Product>[] = (row) => [
-    ...(can('products.update') ? [{ label: 'Edit', onClick: (p: Product) => { setEditingProduct(p); setFormOpen(true) } }] : []),
+    ...(can('products.update') ? [{ label: 'Edit', onClick: (p: Product) => navigate(`/products/${p.id}/edit`) }] : []),
     { label: 'View Movements', onClick: (p: Product) => navigate(`/products/${p.id}`) },
     ...(can('products.update') && row.is_active
       ? [{ label: 'Deactivate', destructive: true, onClick: (p: Product) => deactivateMutation.mutate(p) }]
@@ -123,7 +120,7 @@ export function ProductsListPage() {
               }}
             />
             {can('products.create') && (
-              <Button onClick={() => { setEditingProduct(null); setFormOpen(true) }}>
+              <Button onClick={() => navigate('/products/new')}>
                 <Plus className="h-4 w-4" />
                 New Product
               </Button>
@@ -197,8 +194,6 @@ export function ProductsListPage() {
           onPageChange={setPage}
         />
       )}
-
-      <ProductFormDialog open={formOpen} onOpenChange={setFormOpen} product={editingProduct} />
     </div>
   )
 }
