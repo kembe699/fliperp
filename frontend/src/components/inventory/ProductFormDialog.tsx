@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -304,421 +304,446 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
     onError: (error) => toast.error(getApiErrorInfo(error).message),
   })
 
-  const form = (
-        <form onSubmit={handleSubmit((values) => mutation.mutate(values))} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="name" required>Name</Label>
-              <Input id="name" {...register('name')} />
-              {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="sku">SKU</Label>
-              <Input id="sku" {...register('sku')} />
-              {errors.sku && <p className="text-xs text-destructive">{errors.sku.message}</p>}
-            </div>
-          </div>
+  const fieldError = (message?: string) => (message ? <p className="text-xs text-destructive">{message}</p> : null)
+  const sellingPrice = watch('selling_price')
+  const margin = sellingPrice > 0 && costPrice >= 0 ? ((sellingPrice - costPrice) / sellingPrice) * 100 : null
 
-          <div className="space-y-2">
-            <Label>Product Image</Label>
-            <div className="flex items-start gap-4">
-              <ProductImage
-                src={removeExistingImage ? null : imageMode === 'upload' ? (imageFilePreview ?? product?.image_url) : imageUrlInput}
-                alt={product?.name ?? 'Product'}
-                className="h-20 w-20"
-              />
-              <div className="flex-1 space-y-2">
-                <div className="flex gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={imageMode === 'url' ? 'default' : 'outline'}
-                    onClick={() => setImageMode('url')}
-                  >
-                    Image URL
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={imageMode === 'upload' ? 'default' : 'outline'}
-                    onClick={() => setImageMode('upload')}
-                  >
-                    Upload Image
-                  </Button>
-                </div>
-
-                {imageMode === 'url' ? (
-                  <Input
-                    type="url"
-                    placeholder="https://example.com/photo.jpg"
-                    value={imageUrlInput}
-                    onChange={(event) => {
-                      setImageUrlInput(event.target.value)
-                      setRemoveExistingImage(false)
-                    }}
-                  />
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      className="hidden"
-                      onChange={(event) => handleFileSelect(event.target.files?.[0] ?? null)}
-                    />
-                    <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-                      <Upload className="h-4 w-4" />
-                      Choose File
-                    </Button>
-                    {imageFile && <span className="truncate text-xs text-muted-foreground">{imageFile.name}</span>}
-                    <span className="text-xs text-muted-foreground">JPG, PNG or WEBP, max 2MB</span>
-                  </div>
-                )}
-
-                {!removeExistingImage && (imageFilePreview || imageUrlInput || product?.image_url) && (
-                  <button
-                    type="button"
-                    onClick={clearImage}
-                    className={cn('flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive')}
-                  >
-                    <X className="h-3 w-3" />
-                    Remove image
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="barcode">Barcode</Label>
-              <Input id="barcode" {...register('barcode')} />
-            </div>
-            <div className="space-y-1.5">
-              <Label required>Category</Label>
-              <Controller
-                control={control}
-                name="category_id"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories?.map((category) => (
-                        <SelectItem key={category.id} value={String(category.id)}>
-                          {category.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.category_id && <p className="text-xs text-destructive">{errors.category_id.message}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label required>Department</Label>
-              <Controller
-                control={control}
-                name="department_id"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select department" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {departments?.map((department) => (
-                        <SelectItem key={department.id} value={String(department.id)}>
-                          {department.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.department_id && <p className="text-xs text-destructive">{errors.department_id.message}</p>}
-              {departments?.length === 0 && <p className="text-xs text-muted-foreground">Add departments under HR & Payroll → Departments first.</p>}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="description">Description</Label>
-            <Textarea id="description" {...register('description')} />
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label required>Unit of Measure</Label>
-              <Controller
-                control={control}
-                name="unit_of_measure_id"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select unit" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {units?.map((unit) => (
-                        <SelectItem key={unit.id} value={String(unit.id)}>
-                          {unit.name} ({unit.abbreviation})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-              {errors.unit_of_measure_id && <p className="text-xs text-destructive">{errors.unit_of_measure_id.message}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label>Tax Rate</Label>
-              <Controller
-                control={control}
-                name="tax_rate_id"
-                render={({ field }) => (
-                  <Select value={field.value ?? 'none'} onValueChange={(value) => field.onChange(value === 'none' ? undefined : value)}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="None" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">None</SelectItem>
-                      {taxRates?.map((rate) => (
-                        <SelectItem key={rate.id} value={String(rate.id)}>
-                          {rate.name} ({Number(rate.rate)}%)
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="reorder_level">Reorder Level</Label>
-              <Input id="reorder_level" type="number" step="0.01" min="0" {...register('reorder_level', { valueAsNumber: true })} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="cost_price" required>Cost Price</Label>
-              <Input id="cost_price" type="number" step="0.01" min="0" {...register('cost_price', { valueAsNumber: true })} />
-              {errors.cost_price && <p className="text-xs text-destructive">{errors.cost_price.message}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="selling_price" required>Selling Price</Label>
-              <Input id="selling_price" type="number" step="0.01" min="0" {...register('selling_price', { valueAsNumber: true })} />
-              {errors.selling_price && <p className="text-xs text-destructive">{errors.selling_price.message}</p>}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-6">
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <input type="checkbox" {...register('track_inventory')} className="h-4 w-4 rounded border-input" />
-              Track Inventory
-            </label>
-            <label className="flex items-center gap-2 text-sm text-foreground">
-              <input type="checkbox" {...register('is_active')} className="h-4 w-4 rounded border-input" />
-              Active
-            </label>
-          </div>
-
-          {showOpening && (
-            <div className="space-y-3 rounded-xl border border-border p-4">
-              <div>
-                <p className="text-sm font-semibold text-foreground">Opening stock</p>
-                <p className="text-xs text-muted-foreground">Stock you already have. Leave at 0 if none.</p>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="opening_stock">Quantity on hand</Label>
-                  <Input id="opening_stock" type="number" step="0.01" min="0" {...register('opening_stock', { valueAsNumber: true })} />
-                  {errors.opening_stock && <p className="text-xs text-destructive">{errors.opening_stock.message}</p>}
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Warehouse</Label>
-                  <Controller
-                    control={control}
-                    name="opening_warehouse_id"
-                    render={({ field }) => (
-                      <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select warehouse" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {warehouses?.map((w) => (
-                            <SelectItem key={w.id} value={String(w.id)}>
-                              {w.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {errors.opening_warehouse_id && <p className="text-xs text-destructive">{errors.opening_warehouse_id.message}</p>}
-                </div>
-                {pharmacy && trackBatches && (
-                  <>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="opening_batch_number">Batch number</Label>
-                      <Input id="opening_batch_number" {...register('opening_batch_number')} />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="opening_expiry_date">Expiry date</Label>
-                      <Input id="opening_expiry_date" type="date" {...register('opening_expiry_date')} />
-                    </div>
-                  </>
-                )}
-              </div>
-              {openingStock > 0 && costPrice > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Value at cost: {formatCurrency(openingStock * costPrice)}. Posted to Inventory against Opening Balance Equity.
-                </p>
-              )}
-            </div>
+  const generalFields = (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="space-y-1.5 sm:col-span-2">
+        <Label htmlFor="name" required>Name</Label>
+        <Input id="name" {...register('name')} />
+        {fieldError(errors.name?.message)}
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="sku">SKU</Label>
+        <Input id="sku" {...register('sku')} />
+        {fieldError(errors.sku?.message)}
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="barcode">Barcode</Label>
+        <Input id="barcode" {...register('barcode')} />
+      </div>
+      <div className="space-y-1.5">
+        <Label required>Category</Label>
+        <Controller
+          control={control}
+          name="category_id"
+          render={({ field }) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select category" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories?.map((category) => (
+                  <SelectItem key={category.id} value={String(category.id)}>
+                    {category.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
-
-          {pharmacy && (
-            <div className="space-y-4 rounded-xl border border-border p-4">
-              <p className="text-sm font-semibold text-foreground">Medicine details</p>
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <div className="col-span-2 space-y-1.5">
-                  <Label htmlFor="generic_name">Generic name</Label>
-                  <Input id="generic_name" placeholder="e.g. Amoxicillin" {...register('generic_name')} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="strength">Strength</Label>
-                  <Input id="strength" placeholder="e.g. 500mg" {...register('strength')} />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="dosage_form">Form</Label>
-                  <Input id="dosage_form" list="dosage-forms" {...register('dosage_form')} />
-                  <datalist id="dosage-forms">
-                    {DOSAGE_FORMS.map((form) => <option key={form} value={form} />)}
-                  </datalist>
-                </div>
-                <div className="col-span-2 space-y-1.5">
-                  <Label htmlFor="manufacturer">Manufacturer</Label>
-                  <Input id="manufacturer" {...register('manufacturer')} />
-                </div>
-                <div className="col-span-2 space-y-1.5">
-                  <Label htmlFor="default_dosage">Usual dosage (label)</Label>
-                  <Input id="default_dosage" placeholder="e.g. 1 capsule 3 times a day" {...register('default_dosage')} />
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
-                <label className="flex items-center gap-2 text-sm text-foreground">
-                  <input type="checkbox" {...register('track_batches')} className="h-4 w-4 rounded border-input" />
-                  Track batches & expiry
-                </label>
-                <label className="flex items-center gap-2 text-sm text-foreground">
-                  <input type="checkbox" {...register('requires_prescription')} className="h-4 w-4 rounded border-input" />
-                  Prescription only (Rx)
-                </label>
-                <label className="flex items-center gap-2 text-sm text-foreground">
-                  <input type="checkbox" {...register('is_controlled')} className="h-4 w-4 rounded border-input" />
-                  Controlled drug (register)
-                </label>
-              </div>
-              {errors.track_batches && <p className="text-xs text-destructive">{errors.track_batches.message}</p>}
-
-              <div>
-                <p className="mb-1 text-sm font-medium text-foreground">Pack sizes</p>
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Sell the same medicine by the strip or box as well as singly. "Contains" is how many single units are in the pack; stock is always counted in singles.
-                </p>
-                {packs.length > 0 && (
-                  <div className="mb-2 space-y-2">
-                    {packs.map((pack) => {
-                      const update = (patch: Partial<PackRow>) => setPacks((prev) => prev.map((row) => (row.key === pack.key ? { ...row, ...patch } : row)))
-                      return (
-                        <div key={pack.key} className="grid grid-cols-[1fr_80px_100px_1fr_auto] items-center gap-2">
-                          <Input className="h-9" placeholder="Name (e.g. Strip of 10)" value={pack.name} onChange={(e) => update({ name: e.target.value })} />
-                          <Input className="h-9" type="number" min="0.0001" step="any" placeholder="Contains" value={pack.factor} onChange={(e) => update({ factor: e.target.value })} />
-                          <Input className="h-9" type="number" min="0" step="0.01" placeholder="Price" value={pack.selling_price} onChange={(e) => update({ selling_price: e.target.value })} />
-                          <Input className="h-9" placeholder="Barcode (optional)" value={pack.barcode} onChange={(e) => update({ barcode: e.target.value })} />
-                          <button
-                            type="button"
-                            onClick={() => setPacks((prev) => prev.filter((row) => row.key !== pack.key))}
-                            className="text-muted-foreground hover:text-destructive"
-                            aria-label="Remove pack size"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setPacks((prev) => [...prev, { key: crypto.randomUUID(), name: '', factor: '', selling_price: '', barcode: '' }])}
-                >
-                  <Plus className="h-4 w-4" />
-                  Add pack size
-                </Button>
-              </div>
-            </div>
+        />
+        {fieldError(errors.category_id?.message)}
+      </div>
+      <div className="space-y-1.5">
+        <Label required>Department</Label>
+        <Controller
+          control={control}
+          name="department_id"
+          render={({ field }) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select department" />
+              </SelectTrigger>
+              <SelectContent>
+                {departments?.map((department) => (
+                  <SelectItem key={department.id} value={String(department.id)}>
+                    {department.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
-
-          {isEdit && (
-            <div className="rounded-xl border border-border p-4">
-              <p className="mb-2 text-sm font-semibold text-foreground">Variants</p>
-              {product?.variants && product.variants.length > 0 && (
-                <ul className="mb-3 space-y-1.5">
-                  {product.variants.map((variant) => (
-                    <li key={variant.id} className="flex items-center justify-between rounded-lg bg-muted px-3 py-1.5 text-sm">
-                      <span>
-                        {variant.name} · {variant.sku} · {formatCurrency(variant.price_adjustment)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeVariantMutation.mutate(variant.id)}
-                        className="text-muted-foreground hover:text-destructive"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex items-end gap-2">
-                <Input placeholder="Name" value={variantName} onChange={(event) => setVariantName(event.target.value)} className="h-9" />
-                <Input placeholder="SKU" value={variantSku} onChange={(event) => setVariantSku(event.target.value)} className="h-9" />
-                <Input
-                  placeholder="Price adj."
-                  type="number"
-                  step="0.01"
-                  value={variantAdjustment}
-                  onChange={(event) => setVariantAdjustment(event.target.value)}
-                  className="h-9 w-28"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!variantName || !variantSku || addVariantMutation.isPending}
-                  onClick={() => addVariantMutation.mutate()}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
-          {!isEdit && <p className="text-xs text-muted-foreground">Save the product first to add variants.</p>}
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isEdit ? 'Save Changes' : 'Create Product'}
-            </Button>
-          </DialogFooter>
-        </form>
+        />
+        {fieldError(errors.department_id?.message)}
+        {departments?.length === 0 && <p className="text-xs text-muted-foreground">Add departments under HR & Payroll → Departments first.</p>}
+      </div>
+      <div className="space-y-1.5 sm:col-span-2 xl:col-span-3">
+        <Label htmlFor="description">Description</Label>
+        <Textarea id="description" rows={3} {...register('description')} />
+      </div>
+    </div>
   )
 
-  if (asPage) return form
+  const pricingFields = (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="space-y-1.5">
+        <Label htmlFor="cost_price" required>Cost Price</Label>
+        <Input id="cost_price" type="number" step="0.01" min="0" {...register('cost_price', { valueAsNumber: true })} />
+        {fieldError(errors.cost_price?.message)}
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="selling_price" required>Selling Price</Label>
+        <Input id="selling_price" type="number" step="0.01" min="0" {...register('selling_price', { valueAsNumber: true })} />
+        {fieldError(errors.selling_price?.message)}
+      </div>
+      <div className="space-y-1.5">
+        <Label>Margin</Label>
+        <div className="flex h-10 items-center rounded-md border border-dashed border-border px-3 text-sm text-muted-foreground">
+          {margin === null ? '—' : `${formatCurrency(sellingPrice - costPrice)} · ${margin.toFixed(1)}%`}
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label required>Unit of Measure</Label>
+        <Controller
+          control={control}
+          name="unit_of_measure_id"
+          render={({ field }) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select unit" />
+              </SelectTrigger>
+              <SelectContent>
+                {units?.map((unit) => (
+                  <SelectItem key={unit.id} value={String(unit.id)}>
+                    {unit.name} ({unit.abbreviation})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        {fieldError(errors.unit_of_measure_id?.message)}
+      </div>
+      <div className="space-y-1.5">
+        <Label>Tax Rate</Label>
+        <Controller
+          control={control}
+          name="tax_rate_id"
+          render={({ field }) => (
+            <Select value={field.value ?? 'none'} onValueChange={(value) => field.onChange(value === 'none' ? undefined : value)}>
+              <SelectTrigger>
+                <SelectValue placeholder="None" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                {taxRates?.map((rate) => (
+                  <SelectItem key={rate.id} value={String(rate.id)}>
+                    {rate.name} ({Number(rate.rate)}%)
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="reorder_level">Reorder Level</Label>
+        <Input id="reorder_level" type="number" step="0.01" min="0" {...register('reorder_level', { valueAsNumber: true })} />
+      </div>
+    </div>
+  )
+
+  const imageField = (
+    <div className={cn('flex gap-4', asPage ? 'flex-col items-center' : 'items-start')}>
+      <ProductImage
+        src={removeExistingImage ? null : imageMode === 'upload' ? (imageFilePreview ?? product?.image_url) : imageUrlInput}
+        alt={product?.name ?? 'Product'}
+        className={asPage ? 'h-40 w-40' : 'h-20 w-20'}
+      />
+      <div className="w-full flex-1 space-y-2">
+        <div className="grid grid-cols-2 gap-1.5">
+          <Button type="button" size="sm" variant={imageMode === 'url' ? 'default' : 'outline'} onClick={() => setImageMode('url')}>
+            Image URL
+          </Button>
+          <Button type="button" size="sm" variant={imageMode === 'upload' ? 'default' : 'outline'} onClick={() => setImageMode('upload')}>
+            Upload Image
+          </Button>
+        </div>
+
+        {imageMode === 'url' ? (
+          <Input
+            type="url"
+            placeholder="https://example.com/photo.jpg"
+            value={imageUrlInput}
+            onChange={(event) => {
+              setImageUrlInput(event.target.value)
+              setRemoveExistingImage(false)
+            }}
+          />
+        ) : (
+          <div className="space-y-1">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(event) => handleFileSelect(event.target.files?.[0] ?? null)}
+            />
+            <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => fileInputRef.current?.click()}>
+              <Upload className="h-4 w-4" />
+              Choose File
+            </Button>
+            <p className="truncate text-xs text-muted-foreground">{imageFile ? imageFile.name : 'JPG, PNG or WEBP, max 2MB'}</p>
+          </div>
+        )}
+
+        {!removeExistingImage && (imageFilePreview || imageUrlInput || product?.image_url) && (
+          <button type="button" onClick={clearImage} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-destructive">
+            <X className="h-3 w-3" />
+            Remove image
+          </button>
+        )}
+      </div>
+    </div>
+  )
+
+  const toggle = (name: 'track_inventory' | 'is_active' | 'track_batches' | 'requires_prescription' | 'is_controlled', title: string, hint: string) => (
+    <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 hover:bg-muted/50">
+      <input type="checkbox" {...register(name)} className="mt-0.5 h-4 w-4 rounded border-input" />
+      <span>
+        <span className="block text-sm font-medium text-foreground">{title}</span>
+        <span className="block text-xs text-muted-foreground">{hint}</span>
+      </span>
+    </label>
+  )
+
+  const statusFields = (
+    <div className="space-y-2">
+      {toggle('is_active', 'Active', 'Shown in POS, orders and invoices.')}
+      {toggle('track_inventory', 'Track inventory', 'Keep stock levels for this item.')}
+    </div>
+  )
+
+  const openingFields = (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="opening_stock">Quantity on hand</Label>
+          <Input id="opening_stock" type="number" step="0.01" min="0" {...register('opening_stock', { valueAsNumber: true })} />
+          {fieldError(errors.opening_stock?.message)}
+        </div>
+        <div className="space-y-1.5">
+          <Label>Warehouse</Label>
+          <Controller
+            control={control}
+            name="opening_warehouse_id"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select warehouse" />
+                </SelectTrigger>
+                <SelectContent>
+                  {warehouses?.map((w) => (
+                    <SelectItem key={w.id} value={String(w.id)}>
+                      {w.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+          {fieldError(errors.opening_warehouse_id?.message)}
+        </div>
+        {pharmacy && trackBatches && (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="opening_batch_number">Batch number</Label>
+              <Input id="opening_batch_number" {...register('opening_batch_number')} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="opening_expiry_date">Expiry date</Label>
+              <Input id="opening_expiry_date" type="date" {...register('opening_expiry_date')} />
+            </div>
+          </>
+        )}
+      </div>
+      {openingStock > 0 && costPrice > 0 && (
+        <div className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">
+          Value at cost: <span className="font-semibold text-foreground">{formatCurrency(openingStock * costPrice)}</span>, posted to Inventory against Opening Balance Equity.
+        </div>
+      )}
+    </div>
+  )
+
+  const medicineFields = (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="generic_name">Generic name</Label>
+          <Input id="generic_name" placeholder="e.g. Amoxicillin" {...register('generic_name')} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="strength">Strength</Label>
+          <Input id="strength" placeholder="e.g. 500mg" {...register('strength')} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="dosage_form">Form</Label>
+          <Input id="dosage_form" list="dosage-forms" {...register('dosage_form')} />
+          <datalist id="dosage-forms">
+            {DOSAGE_FORMS.map((form) => <option key={form} value={form} />)}
+          </datalist>
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="manufacturer">Manufacturer</Label>
+          <Input id="manufacturer" {...register('manufacturer')} />
+        </div>
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="default_dosage">Usual dosage (label)</Label>
+          <Input id="default_dosage" placeholder="e.g. 1 capsule 3 times a day" {...register('default_dosage')} />
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {toggle('track_batches', 'Batches & expiry', 'Batch numbers and expiry dates.')}
+        {toggle('requires_prescription', 'Prescription only (Rx)', 'Needs a prescription to sell.')}
+        {toggle('is_controlled', 'Controlled drug', 'Logged in the controlled register.')}
+      </div>
+      {fieldError(errors.track_batches?.message)}
+    </div>
+  )
+
+  const packFields = (
+    <div className="space-y-3">
+      {packs.length > 0 && (
+        <div className="overflow-x-auto">
+          <div className="min-w-[560px] space-y-2">
+            <div className="grid grid-cols-[1fr_100px_120px_1fr_32px] gap-2 px-1 text-xs font-medium text-muted-foreground">
+              <span>Pack name</span>
+              <span>Contains</span>
+              <span>Price</span>
+              <span>Barcode</span>
+              <span />
+            </div>
+            {packs.map((pack) => {
+              const update = (patch: Partial<PackRow>) => setPacks((prev) => prev.map((row) => (row.key === pack.key ? { ...row, ...patch } : row)))
+              return (
+                <div key={pack.key} className="grid grid-cols-[1fr_100px_120px_1fr_32px] items-center gap-2">
+                  <Input className="h-9" placeholder="e.g. Strip of 10" value={pack.name} onChange={(e) => update({ name: e.target.value })} />
+                  <Input className="h-9" type="number" min="0.0001" step="any" placeholder="10" value={pack.factor} onChange={(e) => update({ factor: e.target.value })} />
+                  <Input className="h-9" type="number" min="0" step="0.01" placeholder="0.00" value={pack.selling_price} onChange={(e) => update({ selling_price: e.target.value })} />
+                  <Input className="h-9" placeholder="Optional" value={pack.barcode} onChange={(e) => update({ barcode: e.target.value })} />
+                  <button
+                    type="button"
+                    onClick={() => setPacks((prev) => prev.filter((row) => row.key !== pack.key))}
+                    className="flex h-9 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
+                    aria-label="Remove pack size"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => setPacks((prev) => [...prev, { key: crypto.randomUUID(), name: '', factor: '', selling_price: '', barcode: '' }])}
+      >
+        <Plus className="h-4 w-4" />
+        Add pack size
+      </Button>
+    </div>
+  )
+
+  const variantFields = isEdit ? (
+    <div className="space-y-3">
+      {product?.variants && product.variants.length > 0 && (
+        <ul className="space-y-1.5">
+          {product.variants.map((variant) => (
+            <li key={variant.id} className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm">
+              <span>
+                {variant.name} · {variant.sku} · {formatCurrency(variant.price_adjustment)}
+              </span>
+              <button type="button" onClick={() => removeVariantMutation.mutate(variant.id)} className="text-muted-foreground hover:text-destructive" aria-label="Remove variant">
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <Input placeholder="Name" value={variantName} onChange={(event) => setVariantName(event.target.value)} className="h-9 min-w-[140px] flex-1" />
+        <Input placeholder="SKU" value={variantSku} onChange={(event) => setVariantSku(event.target.value)} className="h-9 min-w-[120px] flex-1" />
+        <Input
+          placeholder="Price adj."
+          type="number"
+          step="0.01"
+          value={variantAdjustment}
+          onChange={(event) => setVariantAdjustment(event.target.value)}
+          className="h-9 w-32"
+        />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={!variantName || !variantSku || addVariantMutation.isPending}
+          onClick={() => addVariantMutation.mutate()}
+        >
+          <Plus className="h-4 w-4" />
+          Add
+        </Button>
+      </div>
+    </div>
+  ) : (
+    <p className="text-sm text-muted-foreground">Save the product first to add variants.</p>
+  )
+
+  const actions = (
+    <>
+      <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+        Cancel
+      </Button>
+      <Button type="submit" disabled={isSubmitting || mutation.isPending}>
+        {mutation.isPending ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Product'}
+      </Button>
+    </>
+  )
+
+  const submit = handleSubmit((values) => mutation.mutate(values))
+
+  if (asPage) {
+    return (
+      <form onSubmit={submit}>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="space-y-6">
+            <FormSection title="General" description="What the product is called and where it belongs.">
+              {generalFields}
+            </FormSection>
+            <FormSection title="Pricing & units" description="What it costs you, what you sell it for, and how it is counted.">
+              {pricingFields}
+            </FormSection>
+            {pharmacy && (
+              <FormSection title="Medicine details" description="Shown on labels and used for prescription checks.">
+                {medicineFields}
+              </FormSection>
+            )}
+            {pharmacy && (
+              <FormSection title="Pack sizes" description="Sell by the strip or box as well as singly. Stock is always counted in singles.">
+                {packFields}
+              </FormSection>
+            )}
+            <FormSection title="Variants">{variantFields}</FormSection>
+          </div>
+          <div className="space-y-6">
+            <FormSection title="Product image">{imageField}</FormSection>
+            <FormSection title="Status">{statusFields}</FormSection>
+            {showOpening && (
+              <FormSection title="Opening stock" description="Stock you already have. Leave at 0 if none.">
+                {openingFields}
+              </FormSection>
+            )}
+          </div>
+        </div>
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-6 flex justify-end gap-3 border-t border-border bg-background/95 py-3 pl-4 pr-20 backdrop-blur sm:-mx-6 sm:-mb-6 sm:pl-6 sm:pr-24">
+          {actions}
+        </div>
+      </form>
+    )
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -726,8 +751,38 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Product' : 'New Product'}</DialogTitle>
         </DialogHeader>
-        {form}
+        <form onSubmit={submit} className="space-y-4">
+          <FormSection title="General">{generalFields}</FormSection>
+          <FormSection title="Product image">{imageField}</FormSection>
+          <FormSection title="Pricing & units">{pricingFields}</FormSection>
+          <FormSection title="Status">{statusFields}</FormSection>
+          {showOpening && (
+            <FormSection title="Opening stock" description="Stock you already have. Leave at 0 if none.">
+              {openingFields}
+            </FormSection>
+          )}
+          {pharmacy && <FormSection title="Medicine details">{medicineFields}</FormSection>}
+          {pharmacy && (
+            <FormSection title="Pack sizes" description="Sell by the strip or box as well as singly. Stock is always counted in singles.">
+              {packFields}
+            </FormSection>
+          )}
+          <FormSection title="Variants">{variantFields}</FormSection>
+          <DialogFooter>{actions}</DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return (
+    <section className="rounded-xl border border-border bg-card">
+      <header className="border-b border-border px-4 py-3 sm:px-5">
+        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+        {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+      </header>
+      <div className="p-4 sm:p-5">{children}</div>
+    </section>
   )
 }

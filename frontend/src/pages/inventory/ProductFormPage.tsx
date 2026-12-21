@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { fetchProduct } from '@/api/inventory'
 import { PageHeader } from '@/components/layout/PageHeader'
-import { Card, CardContent } from '@/components/ui/card'
 import { FlipLoaderBlock } from '@/components/brand/FlipLoader'
 import { ProductFormDialog } from '@/components/inventory/ProductFormDialog'
 
@@ -23,15 +22,13 @@ export function ProductFormPage() {
   const title = productId ? 'Edit Product' : 'New Product'
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
+    <div className="w-full">
       <PageHeader parent="Products" title={title} />
       {productId !== null && isLoading ? (
         <FlipLoaderBlock />
       ) : productId !== null && (isError || !product) ? (
         <p className="text-sm text-destructive">This product could not be loaded.</p>
       ) : (
-        <Card>
-          <CardContent className="p-4 sm:p-6">
             <ProductFormDialog
               asPage
               open
@@ -44,8 +41,6 @@ export function ProductFormPage() {
                 navigate(`/products/${saved.id}`, { replace: true })
               }}
             />
-          </CardContent>
-        </Card>
       )}
     </div>
   )
