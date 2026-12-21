@@ -112,3 +112,26 @@ it('prints item prices and the total in the second currency on the receipt', fun
 
     $this->get("/api/v1/sales/{$saleId}/receipt")->assertOk();
 });
+
+it('prints a held sale as an unpaid order with the amount due', function () {
+    $held = $this->postJson('/api/v1/sales', [
+        'warehouse_id' => $this->warehouse->id,
+        'items' => [['product_id' => $this->product->id, 'quantity' => 2, 'unit_price' => 200]],
+    ])->json('data');
+    $sale = \App\Models\Sale::with(['items.product', 'items.variant', 'payments.paymentType', 'branch', 'customer'])->findOrFail($held['id']);
+    expect($sale->status)->toBe('held');
+
+    $render = fn ($sale) => view('pdf.receipt', [
+        'sale' => $sale, 'company' => $this->company, 'branch' => $sale->branch, 'currencyCode' => $this->company->currency_code,
+        'second' => null, 'barcodePng' => '', 'qrDataUri' => '', 'verificationCode' => '1',
+    ])->render();
+
+    expect($render($sale))->toContain('UNPAID ORDER')->toContain('Amount Due :')->toContain('400.00')
+        ->not->toContain('CASH SALE / TAX INVOICE')->not->toContain('Fiscal Doc No')->not->toContain('No payments recorded');
+
+    $this->get("/api/v1/sales/{$held['id']}/receipt")->assertOk();
+
+    // Once paid it prints as the normal receipt.
+    $paid = \App\Models\Sale::with(['items.product', 'items.variant', 'payments.paymentType', 'branch', 'customer'])->findOrFail(($this->createCompletedSale)());
+    expect($render($paid))->toContain('CASH SALE / TAX INVOICE')->toContain('Fiscal Doc No')->not->toContain('UNPAID ORDER');
+});

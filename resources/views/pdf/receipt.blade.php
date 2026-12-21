@@ -214,7 +214,8 @@
 
     <hr class="rule">
 
-    <div class="banner">CASH SALE / TAX INVOICE</div>
+    @php($unpaid = $sale->status === 'held')
+    <div class="banner">{{ $unpaid ? 'UNPAID ORDER - NOT PAID' : 'CASH SALE / TAX INVOICE' }}</div>
     <div class="center">{{ $sale->reference_number }}</div>
 
     <div class="barcode-wrap">
@@ -291,6 +292,18 @@
                 <td class="value">{{ $second['currency_code'] }} {{ number_format((float) $sale->total_amount * $second['rate'], 2) }}</td>
             </tr>
         @endif
+        @if ($unpaid)
+            <tr class="grand-total">
+                <td>Amount Due :</td>
+                <td class="value">{{ $currencyCode }} {{ number_format((float) $sale->total_amount, 2) }}</td>
+            </tr>
+            @if ($second)
+                <tr class="grand-total">
+                    <td>Due ({{ $second['currency_code'] }}) :</td>
+                    <td class="value">{{ $second['currency_code'] }} {{ number_format((float) $sale->total_amount * $second['rate'], 2) }}</td>
+                </tr>
+            @endif
+        @else
         @forelse ($sale->payments as $payment)
             <tr>
                 <td>{{ $payment->paymentType?->name ?? 'Payment' }}</td>
@@ -305,6 +318,7 @@
             <td>Change :</td>
             <td class="value">0</td>
         </tr>
+        @endif
         <tr>
             <td>Total Items :</td>
             <td class="value">{{ $sale->items->count() }}</td>
@@ -330,6 +344,9 @@
         </tbody>
     </table>
 
+    @if ($unpaid)
+    <div class="footer bold center" style="margin-top: 6px;">This is not a receipt. Please pay at the counter.</div>
+    @else
     <table class="row-table" style="margin-top: 4px;">
         <tr>
             <td>Fiscal Doc No :</td>
@@ -344,8 +361,11 @@
     <div class="qr-wrap">
         <img src="{{ $qrDataUri }}" style="width: 80px; height: 80px;">
     </div>
+    @endif
 
+    @unless ($unpaid)
     <div class="footer">Received By : _______________________</div>
+    @endunless
     <div class="footer">You Were Served By : {{ $sale->servedBy?->name ?? 'ADMIN' }}</div>
     <div class="footer bold center">Thank You !!! Please Come Again....</div>
     <div class="footer center">Powered by {{ config('app.name') }}</div>

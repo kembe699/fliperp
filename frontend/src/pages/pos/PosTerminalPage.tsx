@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { History, Lock, PauseCircle, ShoppingCart } from 'lucide-react'
+import { History, Lock, PauseCircle, Printer, ShoppingCart } from 'lucide-react'
 
 import { fetchCurrentCashDrawerSession, fetchPaymentTypes, fetchTaxRates, fetchWarehouses } from '@/api/pos'
 import { fetchActiveProducts } from '@/api/products'
@@ -20,6 +20,7 @@ import { type CartLine, cartTotal, lineKey } from '@/pages/pos/types'
 
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ProductGrid } from '@/pages/pos/ProductGrid'
 import { CartPanel, type UnitOption } from '@/pages/pos/CartPanel'
 import { PatientHistoryDialog } from '@/pages/pos/PatientHistoryDialog'
@@ -70,6 +71,8 @@ export function PosTerminalPage() {
   const [prescriptionFile, setPrescriptionFile] = useState<File | null>(null)
   const [hasSavedPrescription, setHasSavedPrescription] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  // Just-held sale: asks whether to print its unpaid order slip.
+  const [heldForPrint, setHeldForPrint] = useState<Sale | null>(null)
 
   const { data: heldSales } = useQuery({ queryKey: ['held-sales'], queryFn: fetchHeldSales })
 
@@ -195,8 +198,9 @@ export function PosTerminalPage() {
 
   const handleHold = async () => {
     try {
-      await persistMutation.mutateAsync()
+      const sale = await persistMutation.mutateAsync()
       toast.success('Sale held')
+      setHeldForPrint(sale)
       resetCart()
       queryClient.invalidateQueries({ queryKey: ['held-sales'] })
     } catch (error) {
@@ -370,6 +374,35 @@ export function PosTerminalPage() {
         </div>
       )}
       {cart.length > 0 && <div className="h-20 lg:hidden" aria-hidden />}
+
+      <Dialog open={heldForPrint !== null} onOpenChange={(open) => !open && setHeldForPrint(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Print unpaid order?</DialogTitle>
+            <DialogDescription>
+              Sale {heldForPrint?.reference_number} is on hold. Print an unpaid order slip for the customer?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setHeldForPrint(null)}>
+              No
+            </Button>
+            <Button
+              autoFocus
+              onClick={() => {
+                const sale = heldForPrint
+                setHeldForPrint(null)
+                if (sale) {
+                  printPdf(`/sales/${sale.id}/receipt`).catch(() => toast.error('Could not print the unpaid order.'))
+                }
+              }}
+            >
+              <Printer className="h-4 w-4" />
+              Yes, print
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <PaymentDialog
         open={paymentDialogOpen}

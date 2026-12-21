@@ -248,6 +248,10 @@ class SaleController extends Controller
             // One extra line per item, plus the second-currency total and the rate line.
             $height += $sale->items->count() * 10.0 + 30.0;
         }
+        if ($sale->status === 'held') {
+            // Unpaid order: no QR code, fiscal number or signature line.
+            $height -= 50.0;
+        }
 
         return max($height, 240.0);
     }
