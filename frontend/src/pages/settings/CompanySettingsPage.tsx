@@ -266,10 +266,6 @@ export function CompanySettingsPage() {
                 />
                 <span>
                   <span className="block font-medium">Allow users to approve their own records</span>
-                  <span className="block text-xs text-muted-foreground">
-                    When on, whoever raises a purchase order, stock adjustment or journal entry can also approve or post it, as long as they have the
-                    approval permission. When off, someone else with that permission must approve it.
-                  </span>
                 </span>
               </label>
             </CardContent>
