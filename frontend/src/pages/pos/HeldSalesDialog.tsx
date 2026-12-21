@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Clock, Play, ShoppingBag, X } from 'lucide-react'
+import { Clock, Play, Printer, ShoppingBag, X } from 'lucide-react'
 
 import { cancelHeldSale, fetchHeldSales } from '@/api/sales'
 import { getApiErrorInfo } from '@/lib/api-errors'
 import { formatCurrency } from '@/lib/currency'
+import { printPdf } from '@/lib/pdf-print'
 import type { Sale } from '@/types/sale'
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -96,6 +97,15 @@ export function HeldSalesDialog({ open, onOpenChange, onResume, onCancelled }: H
                       <Button size="sm" variant="outline" className="flex-1 text-destructive hover:text-destructive sm:flex-none" onClick={() => setConfirmId(sale.id)}>
                         <X className="h-4 w-4" />
                         Cancel sale
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 sm:flex-none"
+                        onClick={() => printPdf(`/sales/${sale.id}/receipt`).catch(() => toast.error('Could not print the unpaid order.'))}
+                      >
+                        <Printer className="h-4 w-4" />
+                        Print
                       </Button>
                       <Button size="sm" className="flex-1 sm:flex-none" onClick={() => onResume(sale)}>
                         <Play className="h-4 w-4" />
