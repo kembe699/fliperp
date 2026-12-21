@@ -113,6 +113,26 @@ it('saves products without a SKU, and two of them do not clash', function () {
         ->assertOk()->assertJsonPath('data.sku', null);
 });
 
+it('saves a picture link longer than 255 characters, and refuses one over 2048 with a message', function () {
+    $category = createCategory($this->company);
+    $unit = createUnitOfMeasure($this->company);
+    $department = \App\Models\Department::create(['company_id' => $this->company->id, 'name' => 'Shop']);
+    $base = [
+        'category_id' => $category->id,
+        'department_id' => $department->id,
+        'unit_of_measure_id' => $unit->id,
+        'cost_price' => 2,
+        'selling_price' => 4,
+    ];
+    $longUrl = 'https://example.com/medias/357.webp?context='.str_repeat('a', 400);
+
+    $this->postJson('/api/v1/products', $base + ['name' => 'Romafen Gel', 'image_url' => $longUrl])
+        ->assertCreated()->assertJsonPath('data.image_url', $longUrl);
+
+    $this->postJson('/api/v1/products', $base + ['name' => 'Too long', 'image_url' => 'https://example.com/'.str_repeat('a', 2100)])
+        ->assertUnprocessable()->assertJsonValidationErrors('image_url');
+});
+
 it('puts opening stock from the new product form into the default warehouse and books it at cost', function () {
     seedChartOfAccounts($this->company);
     $this->warehouse->update(['is_default' => true]);
