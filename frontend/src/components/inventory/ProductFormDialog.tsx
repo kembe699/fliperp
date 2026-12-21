@@ -306,10 +306,12 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
 
   const fieldError = (message?: string) => (message ? <p className="text-xs text-destructive">{message}</p> : null)
   const sellingPrice = watch('selling_price')
-  const margin = sellingPrice > 0 && costPrice >= 0 ? ((sellingPrice - costPrice) / sellingPrice) * 100 : null
+  // Margin is counted on the cost (markup), so any percentage works:
+  // selling price = cost x (1 + margin/100).
+  const margin = costPrice > 0 && sellingPrice >= 0 ? ((sellingPrice - costPrice) / costPrice) * 100 : null
 
-  // Margin (% of the selling price) can be typed: it sets the selling price
-  // from the cost. While it's being typed it isn't overwritten.
+  // Typing a margin sets the selling price from the cost. While it's being
+  // typed it isn't overwritten.
   const [marginInput, setMarginInput] = useState('')
   const [editingMargin, setEditingMargin] = useState(false)
   useEffect(() => {
@@ -318,8 +320,8 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
   const applyMargin = (text: string) => {
     setMarginInput(text)
     const percent = Number(text)
-    if (text.trim() === '' || !Number.isFinite(percent) || percent >= 100 || !(costPrice > 0)) return
-    const price = Math.round((costPrice / (1 - percent / 100)) * 100) / 100
+    if (text.trim() === '' || !Number.isFinite(percent) || percent < -100 || !(costPrice > 0)) return
+    const price = Math.round(costPrice * (1 + percent / 100) * 100) / 100
     setValue('selling_price', price, { shouldValidate: true, shouldDirty: true })
   }
 
@@ -404,13 +406,12 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
         {fieldError(errors.selling_price?.message)}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="margin_percent">Margin %</Label>
+        <Label htmlFor="margin_percent">Margin % (on cost)</Label>
         <div className="relative">
           <Input
             id="margin_percent"
             type="number"
             step="0.01"
-            max="99.99"
             placeholder="e.g. 30"
             className="pr-8"
             value={marginInput}
@@ -423,9 +424,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
         <p className="text-xs text-muted-foreground">
           {editingMargin && !(costPrice > 0)
             ? 'Enter the cost price first.'
-            : editingMargin && Number(marginInput) >= 100
-              ? 'Margin must be below 100%.'
-              : margin !== null
+            : margin !== null
                 ? `Profit ${formatCurrency(sellingPrice - costPrice)} per unit`
                 : 'Type a margin to work out the selling price.'}
         </p>
