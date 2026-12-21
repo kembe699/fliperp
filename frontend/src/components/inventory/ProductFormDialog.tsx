@@ -308,6 +308,21 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
   const sellingPrice = watch('selling_price')
   const margin = sellingPrice > 0 && costPrice >= 0 ? ((sellingPrice - costPrice) / sellingPrice) * 100 : null
 
+  // Margin (% of the selling price) can be typed: it sets the selling price
+  // from the cost. While it's being typed it isn't overwritten.
+  const [marginInput, setMarginInput] = useState('')
+  const [editingMargin, setEditingMargin] = useState(false)
+  useEffect(() => {
+    if (!editingMargin) setMarginInput(margin === null || !Number.isFinite(margin) ? '' : String(Math.round(margin * 100) / 100))
+  }, [margin, editingMargin])
+  const applyMargin = (text: string) => {
+    setMarginInput(text)
+    const percent = Number(text)
+    if (text.trim() === '' || !Number.isFinite(percent) || percent >= 100 || !(costPrice > 0)) return
+    const price = Math.round((costPrice / (1 - percent / 100)) * 100) / 100
+    setValue('selling_price', price, { shouldValidate: true, shouldDirty: true })
+  }
+
   const generalFields = (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <div className="space-y-1.5 sm:col-span-2">
@@ -389,10 +404,31 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
         {fieldError(errors.selling_price?.message)}
       </div>
       <div className="space-y-1.5">
-        <Label>Margin</Label>
-        <div className="flex h-10 items-center rounded-md border border-dashed border-border px-3 text-sm text-muted-foreground">
-          {margin === null ? '—' : `${formatCurrency(sellingPrice - costPrice)} · ${margin.toFixed(1)}%`}
+        <Label htmlFor="margin_percent">Margin %</Label>
+        <div className="relative">
+          <Input
+            id="margin_percent"
+            type="number"
+            step="0.01"
+            max="99.99"
+            placeholder="e.g. 30"
+            className="pr-8"
+            value={marginInput}
+            onFocus={() => setEditingMargin(true)}
+            onBlur={() => setEditingMargin(false)}
+            onChange={(event) => applyMargin(event.target.value)}
+          />
+          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">%</span>
         </div>
+        <p className="text-xs text-muted-foreground">
+          {editingMargin && !(costPrice > 0)
+            ? 'Enter the cost price first.'
+            : editingMargin && Number(marginInput) >= 100
+              ? 'Margin must be below 100%.'
+              : margin !== null
+                ? `Profit ${formatCurrency(sellingPrice - costPrice)} per unit`
+                : 'Type a margin to work out the selling price.'}
+        </p>
       </div>
       <div className="space-y-1.5">
         <Label required>Unit of Measure</Label>
