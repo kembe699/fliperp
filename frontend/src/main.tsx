@@ -10,6 +10,7 @@ import '@fontsource/inter/700.css'
 import './index.css'
 
 import { queryClient } from '@/lib/query-client'
+import { registerPwa } from '@/lib/pwa'
 import App from './App.tsx'
 
 /**
@@ -28,6 +29,8 @@ function hideSplash() {
     window.setTimeout(() => splash.remove(), 400)
   }, wait)
 }
+
+registerPwa()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

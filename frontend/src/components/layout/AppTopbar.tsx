@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { LogOut, Menu, ShieldCheck, UserCircle } from 'lucide-react'
+import { Download, LogOut, Menu, ShieldCheck, UserCircle } from 'lucide-react'
 
 import { useAuthStore } from '@/lib/auth-store'
 import { useUiStore } from '@/lib/ui-store'
@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { BranchPicker } from '@/components/layout/BranchPicker'
 import { NotificationBell } from '@/components/layout/NotificationBell'
+import { useInstallPrompt } from '@/lib/pwa'
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/)
@@ -29,6 +30,7 @@ export function AppTopbar() {
   const company = useAuthStore((state) => state.company)
   const clearAuth = useAuthStore((state) => state.clearAuth)
   const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen)
+  const { canInstall, install } = useInstallPrompt()
 
   const handleLogout = async () => {
     try {
@@ -61,6 +63,13 @@ export function AppTopbar() {
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
         <BranchPicker className="hidden w-40 sm:flex md:w-48" />
+
+        {canInstall && (
+          <Button variant="outline" size="sm" className="gap-1.5 rounded-full" onClick={install} aria-label="Install app">
+            <Download className="h-4 w-4" />
+            <span className="hidden md:inline">Install app</span>
+          </Button>
+        )}
 
         <NotificationBell />
 
