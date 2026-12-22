@@ -12,6 +12,7 @@ import {
   deleteProductImage,
   deleteProductVariant,
   fetchCategories,
+  fetchStockLevels,
   fetchUnitsOfMeasure,
   fetchWarehouses,
   updateProduct,
@@ -21,6 +22,7 @@ import { fetchDepartments } from '@/api/hr'
 import { fetchTaxRates } from '@/api/pos'
 import { applyFieldErrors, getApiErrorInfo } from '@/lib/api-errors'
 import { formatCurrency } from '@/lib/currency'
+import { useSecondCurrency } from '@/lib/second-currency'
 import { cn } from '@/lib/utils'
 import { useModules } from '@/hooks/use-modules'
 import type { Product } from '@/types/inventory'
@@ -97,6 +99,16 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
   const { data: units } = useQuery({ queryKey: ['units-of-measure'], queryFn: fetchUnitsOfMeasure, enabled: open })
   const { data: taxRates } = useQuery({ queryKey: ['tax-rates'], queryFn: fetchTaxRates, enabled: open })
   const { data: warehouses } = useQuery({ queryKey: ['warehouses'], queryFn: fetchWarehouses, enabled: open && !isEdit })
+  // Editing: the stock the system holds now, per warehouse (read-only here; change it with a stock adjustment)
+  const { data: stockLevels } = useQuery({
+    queryKey: ['stock-levels-product', product?.id],
+    queryFn: () => fetchStockLevels({ product_id: product!.id }),
+    enabled: open && isEdit && !!product?.track_inventory,
+  })
+  const systemQty = stockLevels?.reduce((sum, level) => sum + Number(level.quantity_on_hand), 0) ?? 0
+  // The company's other currency at today's rate (e.g. SSP when the base is USD); null when none is set
+  const { format: formatSecond } = useSecondCurrency()
+  const inSecond = (amount: number) => (formatSecond && Number.isFinite(amount) && amount > 0 ? <p className="text-xs text-muted-foreground">≈ {formatSecond(amount)}</p> : null)
 
   const {
     register,
@@ -398,11 +410,13 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
       <div className="space-y-1.5">
         <Label htmlFor="cost_price" required>Cost Price</Label>
         <Input id="cost_price" type="number" step="0.01" min="0" {...register('cost_price', { valueAsNumber: true })} />
+        {inSecond(costPrice)}
         {fieldError(errors.cost_price?.message)}
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="selling_price" required>Selling Price</Label>
         <Input id="selling_price" type="number" step="0.01" min="0" {...register('selling_price', { valueAsNumber: true })} />
+        {inSecond(sellingPrice)}
         {fieldError(errors.selling_price?.message)}
       </div>
       <div className="space-y-1.5">
@@ -425,7 +439,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
           {editingMargin && !(costPrice > 0)
             ? 'Enter the cost price first.'
             : margin !== null
-                ? `Profit ${formatCurrency(sellingPrice - costPrice)} per unit`
+                ? `Profit ${formatCurrency(sellingPrice - costPrice)}${formatSecond ? ` (≈ ${formatSecond(sellingPrice - costPrice)})` : ''} per unit`
                 : 'Type a margin to work out the selling price.'}
         </p>
       </div>
@@ -684,6 +698,27 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
     </div>
   )
 
+  const systemStockFields = (
+    <div className="space-y-3">
+      <div>
+        <p className="text-xs text-muted-foreground">System quantity</p>
+        <p className="text-2xl font-semibold text-foreground">{stockLevels ? systemQty.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '…'}</p>
+      </div>
+      {stockLevels && stockLevels.length > 1 && (
+        <ul className="space-y-1 text-sm">
+          {stockLevels.map((level) => (
+            <li key={level.id} className="flex justify-between gap-3">
+              <span className="text-muted-foreground">{level.warehouse_name}</span>
+              <span className="font-medium text-foreground">{Number(level.quantity_on_hand).toLocaleString('en-US', { maximumFractionDigits: 2 })}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-muted-foreground">To change it, make a stock adjustment.</p>
+    </div>
+  )
+  const showSystemStock = isEdit && !!product?.track_inventory
+
   const variantFields = isEdit ? (
     <div className="space-y-3">
       {product?.variants && product.variants.length > 0 && (
@@ -771,6 +806,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
                 {openingFields}
               </FormSection>
             )}
+            {showSystemStock && <FormSection title="Stock on hand">{systemStockFields}</FormSection>}
           </div>
         </div>
         <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-6 flex justify-end gap-3 border-t border-border bg-background/95 py-3 pl-4 pr-20 backdrop-blur sm:-mx-6 sm:-mb-6 sm:pl-6 sm:pr-24">
@@ -791,6 +827,7 @@ export function ProductFormDialog({ open, onOpenChange, product, initialName, on
           <FormSection title="Product image">{imageField}</FormSection>
           <FormSection title="Pricing & units">{pricingFields}</FormSection>
           <FormSection title="Status">{statusFields}</FormSection>
+          {showSystemStock && <FormSection title="Stock on hand">{systemStockFields}</FormSection>}
           {showOpening && (
             <FormSection title="Opening stock" description="Stock you already have. Leave at 0 if none.">
               {openingFields}
