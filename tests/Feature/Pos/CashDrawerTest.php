@@ -358,3 +358,24 @@ it('counts only completed sales towards the expected cash', function () {
         ->assertJsonPath('data.expected_closing', fn ($v) => (float) $v === round($closing, 2))
         ->assertJsonPath('data.variance', fn ($v) => (float) $v === 0.0);
 });
+
+it('counts a held sale paid by an accountant in the accountant\'s drawer, not the cashier\'s', function () {
+    $this->postJson('/api/v1/cash-drawer/open', ['branch_id' => $this->branch->id, 'opening_float' => 1000])->assertCreated();
+    $saleId = $this->postJson('/api/v1/sales', [
+        'warehouse_id' => $this->warehouse->id,
+        'items' => [['product_id' => $this->product->id, 'quantity' => 5, 'unit_price' => 20]],
+    ])->assertCreated()->json('data.id');
+
+    $accountant = createUserWithRole('accountant', $this->company, $this->branch);
+    $accountant->assignRole('cashier');
+    Sanctum::actingAs($accountant, ['*']);
+    $this->postJson('/api/v1/cash-drawer/open', ['branch_id' => $this->branch->id, 'opening_float' => 200])->assertCreated();
+
+    $this->postJson("/api/v1/sales/{$saleId}/payments", ['payment_type_id' => $this->paymentTypeCash->id, 'amount' => 100])->assertCreated();
+    $this->postJson("/api/v1/sales/{$saleId}/complete")->assertOk();
+
+    expect((float) $this->getJson('/api/v1/cash-drawer/current')->json('data.expected_closing'))->toBe(300.0);
+
+    Sanctum::actingAs($this->cashier, ['*']);
+    expect((float) $this->getJson('/api/v1/cash-drawer/current')->json('data.expected_closing'))->toBe(1000.0);
+});

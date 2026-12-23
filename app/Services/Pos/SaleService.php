@@ -64,16 +64,19 @@ class SaleService
 
     public function heldForCurrentSession(): Collection
     {
+        // Accountants see every cashier's held sales in the company, so they
+        // can take payment for any of them; cashiers see only their own drawer's.
+        $seesAll = Auth::user()?->hasRole('accountant') ?? false;
         $session = $this->cashDrawerService->current();
 
-        if (! $session) {
+        if (! $session && ! $seesAll) {
             return collect();
         }
 
         return Sale::query()
-            ->where('cash_drawer_session_id', $session->id)
+            ->when(! $seesAll, fn ($query) => $query->where('cash_drawer_session_id', $session->id))
             ->where('status', 'held')
-            ->with('items', 'payments')
+            ->with('items', 'payments', 'servedBy:id,name')
             ->latest()
             ->get();
     }
@@ -352,10 +355,16 @@ class SaleService
 
             $journalEntry = $this->postSaleJournalEntry($sale, $paid, $outstandingFromThisSale, $cogsTotal);
 
+            // The cash goes into the drawer of whoever takes the payment: an
+            // accountant finishing another cashier's held sale must not leave it
+            // counted in that cashier's drawer.
+            $session = $this->cashDrawerService->current();
+
             $sale->update([
                 'status' => 'completed',
                 'amount_paid' => $paid,
                 'journal_entry_id' => $journalEntry->id,
+                'cash_drawer_session_id' => $session?->id ?? $sale->cash_drawer_session_id,
             ]);
 
             $this->syncTableStatus($sale, 'available');

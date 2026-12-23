@@ -45,6 +45,7 @@ export interface Sale {
   amount_paid: number
   balance_due: number
   served_by: number
+  served_by_name?: string | null
   sale_date: string
   journal_entry_id: number | null
   patient_name?: string | null

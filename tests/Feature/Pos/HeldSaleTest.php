@@ -50,6 +50,47 @@ it('lists held sales scoped to the current cash drawer session', function () {
     expect(collect($response->json('data'))->pluck('id')->all())->toContain($heldId);
 });
 
+it('shows an accountant every cashier\'s held sales in the company, with who held each', function () {
+    $hold = function () {
+        $this->postJson('/api/v1/cash-drawer/open', ['branch_id' => $this->branch->id, 'opening_float' => 0])->assertCreated();
+
+        return $this->postJson('/api/v1/sales', [
+            'warehouse_id' => $this->warehouse->id,
+            'items' => [['product_id' => $this->product->id, 'quantity' => 1, 'unit_price' => 100]],
+        ])->assertCreated()->json('data.id');
+    };
+
+    $firstId = $hold();
+
+    $secondCashier = createUserWithRole('cashier', $this->company, $this->branch);
+    Sanctum::actingAs($secondCashier, ['*']);
+    $secondId = $hold();
+
+    // A cashier still sees only their own drawer's held sales.
+    expect(collect($this->getJson('/api/v1/sales/held')->assertOk()->json('data'))->pluck('id')->all())->toBe([$secondId]);
+
+    // Another company's held sale never shows.
+    [$otherCompany, $otherBranch] = createCompanyWithMainBranch();
+    $otherCashier = createUserWithRole('cashier', $otherCompany, $otherBranch);
+    $otherWarehouse = createWarehouse($otherCompany, $otherBranch);
+    $otherProduct = createProduct($otherCompany, ['cost_price' => 50, 'selling_price' => 100]);
+    Sanctum::actingAs($otherCashier, ['*']);
+    $this->postJson('/api/v1/cash-drawer/open', ['branch_id' => $otherBranch->id, 'opening_float' => 0])->assertCreated();
+    $this->postJson('/api/v1/sales', [
+        'warehouse_id' => $otherWarehouse->id,
+        'items' => [['product_id' => $otherProduct->id, 'quantity' => 1, 'unit_price' => 100]],
+    ])->assertCreated();
+
+    // The accountant sees both, even without a drawer of their own open.
+    $accountant = createUserWithRole('accountant', $this->company, $this->branch);
+    $accountant->assignRole('cashier');
+    Sanctum::actingAs($accountant, ['*']);
+    $held = collect($this->getJson('/api/v1/sales/held')->assertOk()->json('data'));
+
+    expect($held->pluck('id')->sort()->values()->all())->toBe([$firstId, $secondId]);
+    expect($held->firstWhere('id', $secondId)['served_by_name'])->toBe($secondCashier->name);
+});
+
 it('excludes a completed sale from the held sales list', function () {
     $this->postJson('/api/v1/cash-drawer/open', ['branch_id' => $this->branch->id, 'opening_float' => 10000])
         ->assertCreated();

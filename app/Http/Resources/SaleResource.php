@@ -27,6 +27,7 @@ class SaleResource extends JsonResource
             'amount_paid' => (float) $this->amount_paid,
             'balance_due' => round((float) $this->total_amount - (float) $this->amount_paid, 2),
             'served_by' => $this->served_by,
+            'served_by_name' => $this->whenLoaded('servedBy', fn () => $this->servedBy?->name),
             'sale_date' => $this->sale_date?->toDateString(),
             'journal_entry_id' => $this->journal_entry_id,
             'patient_name' => $this->patient_name,

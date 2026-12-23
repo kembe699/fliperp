@@ -47,7 +47,7 @@ export function HeldSalesDialog({ open, onOpenChange, onResume, onCancelled }: H
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>Held Sales</DialogTitle>
-          <DialogDescription>Carts parked from this cash drawer session. Resume one to finish it.</DialogDescription>
+          <DialogDescription>Parked carts not yet paid. Resume one to finish it.</DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
@@ -74,6 +74,7 @@ export function HeldSalesDialog({ open, onOpenChange, onResume, onCancelled }: H
                         <span className="inline-flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" />
                           Held {heldAt(sale)}
+                          {sale.served_by_name && ` by ${sale.served_by_name}`}
                         </span>
                       </p>
                     </div>
