@@ -2,6 +2,7 @@
 
 namespace App\Services\Pos;
 
+use App\Models\CashDrawerMovement;
 use App\Models\CashDrawerSession;
 use App\Models\CashDrawerVarianceRecovery;
 use App\Models\ChartOfAccount;
@@ -44,6 +45,8 @@ class CashDrawerService
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('opened_at', '>=', $from))
             ->when($filters['to'] ?? null, fn ($query, $to) => $query->whereDate('opened_at', '<=', $to))
+            ->withSum(['movements as cash_in_total' => fn ($query) => $query->where('type', 'in')], 'amount')
+            ->withSum(['movements as cash_out_total' => fn ($query) => $query->where('type', 'out')], 'amount')
             ->latest('opened_at')->latest('id')
             ->paginate($perPage);
     }
@@ -53,6 +56,8 @@ class CashDrawerService
         $session = CashDrawerSession::query()
             ->where('user_id', Auth::id())
             ->where('status', 'open')
+            ->withSum(['movements as cash_in_total' => fn ($query) => $query->where('type', 'in')], 'amount')
+            ->withSum(['movements as cash_out_total' => fn ($query) => $query->where('type', 'out')], 'amount')
             ->first();
 
         if ($session) {
@@ -81,7 +86,12 @@ class CashDrawerService
             ->where('cash_drawer_session_id', $session->id)
             ->sum('refund_amount');
 
-        return round((float) $session->opening_float + $cashCollected - $cashRefunded, 2);
+        // Cash put in or taken out during the shift (float top-ups, breakfast, transport…).
+        $movements = CashDrawerMovement::query()->where('cash_drawer_session_id', $session->id);
+        $cashIn = (float) (clone $movements)->where('type', 'in')->sum('amount');
+        $cashOut = (float) (clone $movements)->where('type', 'out')->sum('amount');
+
+        return round((float) $session->opening_float + $cashCollected - $cashRefunded + $cashIn - $cashOut, 2);
     }
 
     public function open(array $data): CashDrawerSession
@@ -268,6 +278,134 @@ class CashDrawerService
 
             return $recovery;
         });
+    }
+
+    /**
+     * Cash taken out of the till for a small expense (breakfast, transport…)
+     * or put into it (a float top-up). Posted straight away: cash out debits
+     * the chosen expense account and credits Cash; cash in the reverse, from
+     * the account the money came from.
+     */
+    public function recordMovement(CashDrawerSession $session, array $data): CashDrawerMovement
+    {
+        return DB::transaction(function () use ($session, $data) {
+            $session = CashDrawerSession::query()->lockForUpdate()->findOrFail($session->id);
+
+            if ($session->status !== 'open') {
+                throw ValidationException::withMessages([
+                    'cash_drawer_session' => ['Open a cash drawer before recording cash in or out.'],
+                ]);
+            }
+
+            $type = $data['type'];
+            $amount = round((float) $data['amount'], 2);
+            $cashAccount = $this->resolveAccount($session->company_id, 'cash');
+
+            if ($type === 'out') {
+                $inDrawer = $this->calculateExpectedClosing($session);
+                if ($amount > $inDrawer + 0.001) {
+                    throw ValidationException::withMessages([
+                        'amount' => ['That is more than the '.number_format($inDrawer, 2).' that should be in the drawer.'],
+                    ]);
+                }
+            }
+
+            $accountId = $data['account_id'] ?? ($type === 'out' ? $this->resolveAccount($session->company_id, 'default_expense')->id : null);
+            if (! $accountId) {
+                throw ValidationException::withMessages(['account_id' => ['Choose where the money came from.']]);
+            }
+            if ((int) $accountId === $cashAccount->id) {
+                throw ValidationException::withMessages([
+                    'account_id' => ['Choose an account other than the cash account itself.'],
+                ]);
+            }
+
+            $label = trim($data['reason']);
+            $description = ($type === 'out' ? 'Cash out' : 'Cash in')." from till: {$label}";
+            $lines = $type === 'out'
+                ? [
+                    ['account_id' => (int) $accountId, 'debit' => $amount, 'credit' => 0, 'description' => $description],
+                    ['account_id' => $cashAccount->id, 'debit' => 0, 'credit' => $amount, 'description' => $description],
+                ]
+                : [
+                    ['account_id' => $cashAccount->id, 'debit' => $amount, 'credit' => 0, 'description' => $description],
+                    ['account_id' => (int) $accountId, 'debit' => 0, 'credit' => $amount, 'description' => $description],
+                ];
+
+            $journalEntry = $this->journalEntryService->postModuleEntry([
+                'branch_id' => $session->branch_id,
+                'reference_number' => ($type === 'out' ? 'CDOUT-' : 'CDIN-').$session->id.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4)),
+                'entry_date' => now()->toDateString(),
+                'description' => $description." (shift #{$session->id})",
+                'source_module' => 'pos_cash_drawer_movement',
+                'source_id' => $session->id,
+                'lines' => $lines,
+            ]);
+
+            return CashDrawerMovement::create([
+                'company_id' => $session->company_id,
+                'branch_id' => $session->branch_id,
+                'cash_drawer_session_id' => $session->id,
+                'type' => $type,
+                'amount' => $amount,
+                'reason' => $label,
+                'notes' => $data['notes'] ?? null,
+                'account_id' => (int) $accountId,
+                'journal_entry_id' => $journalEntry->id,
+                'recorded_by' => Auth::id(),
+            ])->load('account', 'recordedBy', 'journalEntry');
+        });
+    }
+
+    /** Cash in/out across shifts, for the report, with totals for the whole filter (not just the page). */
+    public function movementReport(array $filters = [], int $perPage = 25): array
+    {
+        $query = CashDrawerMovement::query()
+            ->when($filters['type'] ?? null, fn ($q, $type) => $q->where('type', $type))
+            ->when($filters['user_id'] ?? null, fn ($q, $id) => $q->where('recorded_by', $id))
+            ->when($filters['branch_id'] ?? null, fn ($q, $id) => $q->where('branch_id', $id))
+            ->when($filters['cash_drawer_session_id'] ?? null, fn ($q, $id) => $q->where('cash_drawer_session_id', $id))
+            ->when($filters['from'] ?? null, fn ($q, $from) => $q->whereDate('created_at', '>=', $from))
+            ->when($filters['to'] ?? null, fn ($q, $to) => $q->whereDate('created_at', '<=', $to))
+            ->when($filters['search'] ?? null, fn ($q, $search) => $q->where(fn ($inner) => $inner
+                ->where('reason', 'ilike', "%{$search}%")
+                ->orWhere('notes', 'ilike', "%{$search}%")));
+
+        $totals = [
+            'cash_in' => round((float) (clone $query)->where('type', 'in')->sum('amount'), 2),
+            'cash_out' => round((float) (clone $query)->where('type', 'out')->sum('amount'), 2),
+        ];
+
+        return [
+            'page' => $query->with('account', 'recordedBy', 'journalEntry')->latest()->latest('id')->paginate($perPage),
+            'totals' => $totals,
+        ];
+    }
+
+    /**
+     * Accounts a cashier can pick: any active postable account except Cash itself,
+     * plus the defaults the form starts on (the default expense account for cash
+     * out; the owner's equity account, if there is one, for cash in).
+     */
+    public function movementAccounts(int $companyId): array
+    {
+        $cashId = $this->resolveAccount($companyId, 'cash')->id;
+        $accounts = ChartOfAccount::query()
+            ->where('is_active', true)
+            ->where('is_postable', true)
+            ->whereKeyNot($cashId)
+            ->orderBy('code')
+            ->get(['id', 'code', 'name', 'type']);
+
+        $defaultOut = rescue(fn () => $this->resolveAccount($companyId, 'default_expense')->id, null, false);
+        $defaultIn = $accounts->first(fn ($a) => $a->type === 'equity' && $a->code === '3000')?->id
+            ?? $accounts->first(fn ($a) => $a->type === 'equity' && $a->code !== '3900')?->id;
+
+        return [
+            'accounts' => $accounts->map(fn ($a) => ['id' => $a->id, 'code' => $a->code, 'name' => $a->name, 'type' => $a->type])->values()->all(),
+            'default_out_account_id' => $defaultOut,
+            'default_in_account_id' => $defaultIn,
+        ];
     }
 
     /** The company's account for an automatic-posting function (see SystemAccountService). */

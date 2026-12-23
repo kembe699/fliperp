@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { History, Lock, PauseCircle, Printer, ShoppingCart } from 'lucide-react'
+import { ArrowLeftRight, History, Lock, PauseCircle, Printer, ShoppingCart } from 'lucide-react'
 
 import { fetchCurrentCashDrawerSession, fetchPaymentTypes, fetchTaxRates, fetchWarehouses } from '@/api/pos'
 import { fetchActiveProducts } from '@/api/products'
@@ -28,6 +28,7 @@ import { PaymentDialog } from '@/pages/pos/PaymentDialog'
 import { HeldSalesDialog } from '@/pages/pos/HeldSalesDialog'
 import { OpenDrawerDialog } from '@/pages/pos/OpenDrawerDialog'
 import { CloseDrawerDialog } from '@/pages/pos/CloseDrawerDialog'
+import { CashMovementDialog } from '@/pages/pos/CashMovementDialog'
 import { FlipLoaderBlock } from '@/components/brand/FlipLoader'
 
 export function PosTerminalPage() {
@@ -67,6 +68,7 @@ export function PosTerminalPage() {
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [heldSalesOpen, setHeldSalesOpen] = useState(false)
   const [closeDrawerOpen, setCloseDrawerOpen] = useState(false)
+  const [cashMovementOpen, setCashMovementOpen] = useState(false)
   const [patient, setPatient] = useState<PatientDetails>({})
   const [prescriptionFile, setPrescriptionFile] = useState<File | null>(null)
   const [hasSavedPrescription, setHasSavedPrescription] = useState(false)
@@ -319,6 +321,10 @@ export function PosTerminalPage() {
                 </span>
               )}
             </Button>
+            <Button variant="outline" onClick={() => setCashMovementOpen(true)} className="gap-2">
+              <ArrowLeftRight className="h-4 w-4" />
+              Cash In / Out
+            </Button>
             <Button variant="outline" onClick={() => setCloseDrawerOpen(true)} className="gap-2">
               <Lock className="h-4 w-4" />
               Close Shift
@@ -423,6 +429,12 @@ export function PosTerminalPage() {
         onCancelled={(sale) => {
           if (sale.id === activeSaleId) resetCart()
         }}
+      />
+
+      <CashMovementDialog
+        open={cashMovementOpen}
+        onOpenChange={setCashMovementOpen}
+        expectedInDrawer={drawerSession?.expected_closing ?? null}
       />
 
       {drawerSession && (

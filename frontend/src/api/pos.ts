@@ -1,6 +1,6 @@
 import { api } from '@/lib/api'
 import type { ApiResponse, PaginatedResponse } from '@/types/api'
-import type { CashDrawerSession, CashDrawerVarianceRecovery, PaymentType, PriceList, PriceListItem, TaxRate, Warehouse } from '@/types/pos'
+import type { CashDrawerMovement, CashDrawerSession, CashDrawerVarianceRecovery, CashMovementAccounts, PaymentType, PriceList, PriceListItem, TaxRate, Warehouse } from '@/types/pos'
 
 export async function fetchPaymentTypes(): Promise<PaymentType[]> {
   const { data } = await api.get<PaginatedResponse<PaymentType>>('/payment-types', { params: { per_page: 50 } })
@@ -63,4 +63,43 @@ export async function recordCashDrawerRecovery(
 ): Promise<CashDrawerVarianceRecovery> {
   const { data } = await api.post<ApiResponse<CashDrawerVarianceRecovery>>(`/cash-drawer-sessions/${sessionId}/recoveries`, input)
   return data.data
+}
+
+export async function fetchCashMovementAccounts(): Promise<CashMovementAccounts> {
+  const { data } = await api.get<ApiResponse<CashMovementAccounts>>('/cash-drawer/movement-accounts')
+  return data.data
+}
+
+export async function fetchCurrentCashMovements(): Promise<CashDrawerMovement[]> {
+  const { data } = await api.get<ApiResponse<CashDrawerMovement[]>>('/cash-drawer/movements')
+  return data.data
+}
+
+export async function recordCashMovement(input: {
+  type: 'in' | 'out'
+  amount: number
+  reason: string
+  notes?: string
+  account_id?: number | null
+}): Promise<CashDrawerMovement> {
+  const { data } = await api.post<ApiResponse<CashDrawerMovement>>('/cash-drawer/movements', input)
+  return data.data
+}
+
+export interface CashMovementFilters {
+  page?: number
+  per_page?: number
+  type?: 'in' | 'out'
+  user_id?: number
+  branch_id?: number
+  from?: string
+  to?: string
+  search?: string
+}
+
+export type CashMovementReport = PaginatedResponse<CashDrawerMovement> & { totals: { cash_in: number; cash_out: number } }
+
+export async function fetchCashMovements(filters: CashMovementFilters = {}): Promise<CashMovementReport> {
+  const { data } = await api.get<CashMovementReport>('/cash-drawer-movements', { params: filters })
+  return data
 }

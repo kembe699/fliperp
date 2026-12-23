@@ -46,6 +46,7 @@ import { ProfitAndLossReportPage } from '@/pages/accounting/ProfitAndLossReportP
 import { BalanceSheetReportPage } from '@/pages/accounting/BalanceSheetReportPage'
 import { CashFlowReportPage } from '@/pages/accounting/CashFlowReportPage'
 import { ShiftReportPage } from '@/pages/accounting/ShiftReportPage'
+import { CashMovementsReportPage } from '@/pages/accounting/CashMovementsReportPage'
 import { ReceivablesPage } from '@/pages/accounting/ReceivablesPage'
 import { PayablesPage } from '@/pages/accounting/PayablesPage'
 import { CrmReportsPage } from '@/pages/crm/CrmReportsPage'
@@ -156,6 +157,7 @@ export const CATALOG: CatalogEntry[] = [
     status: { label: 'Status', options: [{ value: 'draft', label: 'Draft' }, { value: 'sent', label: 'Sent' }, { value: 'accepted', label: 'Accepted' }, { value: 'rejected', label: 'Rejected' }, { value: 'expired', label: 'Expired' }, { value: 'converted', label: 'Converted' }] },
   },
   { kind: 'page', id: 'shift-report', label: 'Shift Report', desc: 'One cash drawer shift: sales, payments and the count', group: 'Revenue & Sales', icon: Clock, component: ShiftReportPage, permission: 'cash-drawer-sessions.view' },
+  { kind: 'page', id: 'cash-in-out', label: 'Cash In / Out', desc: 'Daily expenses taken from the tills (breakfast, transport…) and cash put in', group: 'Revenue & Sales', icon: Coins, component: CashMovementsReportPage, permission: 'cash-drawer-sessions.view' },
   {
     kind: 'center', id: 'cash-drawers', report: 'cash-drawers', label: 'Cash Drawer Variances', desc: 'Shortages and overages per shift, and what was recovered', group: 'Revenue & Sales', icon: Coins, permission: 'cash-drawer-sessions.view',
     groupBy: [{ value: 'cashier', label: 'By cashier' }, { value: 'branch', label: 'By branch' }, { value: 'month', label: 'By month' }, { value: 'document', label: 'Every shift' }],
@@ -313,7 +315,7 @@ export const findEntry = (id: string | undefined) => CATALOG.find((entry) => ent
 const ENTRY_MODULES: Record<string, string[]> = {
   'general-ledger': ['accounting'], 'trial-balance': ['accounting'], 'profit-and-loss': ['accounting'], 'balance-sheet': ['accounting'],
   'cash-flow': ['accounting'], tax: ['accounting'], 'revenue-accounts': ['accounting'], 'expense-accounts': ['accounting'], 'payment-requests': ['accounting'],
-  receivables: ['sales'], revenue: ['sales'], collections: ['sales'], quotations: ['sales'], 'shift-report': ['sales'], 'cash-drawers': ['sales'],
+  receivables: ['sales'], revenue: ['sales'], collections: ['sales'], quotations: ['sales'], 'shift-report': ['sales'], 'cash-in-out': ['sales'], 'cash-drawers': ['sales'],
   payables: ['procurement'], 'purchase-orders': ['procurement'], purchases: ['procurement'], 'supplier-payments': ['procurement'],
   stock: ['inventory'], 'stock-movements': ['inventory'], 'stock-adjustments': ['inventory'], 'stock-transfers': ['inventory'],
   payroll: ['hr'], employees: ['hr'], leave: ['hr'], attendance: ['hr'], contracts: ['hr'],

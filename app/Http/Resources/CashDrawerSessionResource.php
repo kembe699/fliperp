@@ -23,6 +23,8 @@ class CashDrawerSessionResource extends JsonResource
             'outstanding_shortage' => $this->variance !== null && (float) $this->variance < 0
                 ? round(abs((float) $this->variance) - (float) $this->recovered_amount, 2)
                 : 0.0,
+            'cash_in_total' => round((float) ($this->cash_in_total ?? 0), 2),
+            'cash_out_total' => round((float) ($this->cash_out_total ?? 0), 2),
             'opened_at' => $this->opened_at?->toIso8601String(),
             'closed_at' => $this->closed_at?->toIso8601String(),
             'status' => $this->status,

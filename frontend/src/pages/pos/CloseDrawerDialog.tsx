@@ -122,7 +122,12 @@ export function CloseDrawerDialog({ open, onOpenChange, session }: CloseDrawerDi
                 <p className="text-lg font-bold text-foreground">
                   {expectedClosing !== null && expectedClosing !== undefined ? formatCurrency(expectedClosing) : liveLoading ? 'Calculating…' : '—'}
                 </p>
-                <p className="text-xs text-muted-foreground">Opening float plus all cash payments taken this shift. Count your drawer against this before entering below.</p>
+                <p className="text-xs text-muted-foreground">Opening float plus cash payments taken this shift, plus cash in and minus cash out. Count your drawer against this before entering below.</p>
+                {liveSession && (liveSession.cash_in_total > 0 || liveSession.cash_out_total > 0) && (
+                  <p className="pt-1 text-xs text-muted-foreground">
+                    Cash in {formatCurrency(liveSession.cash_in_total)} · Cash out {formatCurrency(liveSession.cash_out_total)}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="closing_float" required>Counted Closing Float</Label>

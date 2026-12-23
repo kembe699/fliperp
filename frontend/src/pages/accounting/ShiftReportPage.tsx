@@ -56,6 +56,8 @@ export function ShiftReportPage() {
     { key: 'opened_at', header: 'Opened', accessor: (row) => row.opened_at, sortable: true, render: (row) => new Date(row.opened_at).toLocaleString() },
     { key: 'closed_at', header: 'Closed', render: (row) => (row.closed_at ? new Date(row.closed_at).toLocaleString() : '—') },
     { key: 'opening_float', header: 'Opened With', accessor: (row) => row.opening_float, render: (row) => formatCurrency(row.opening_float) },
+    { key: 'cash_in_total', header: 'Cash In', render: (row) => (row.cash_in_total > 0 ? <span className="text-success">{formatCurrency(row.cash_in_total)}</span> : '—') },
+    { key: 'cash_out_total', header: 'Cash Out', render: (row) => (row.cash_out_total > 0 ? <span className="text-danger">{formatCurrency(row.cash_out_total)}</span> : '—') },
     { key: 'expected_closing', header: 'Expected', render: (row) => (row.expected_closing !== null ? formatCurrency(row.expected_closing) : '—') },
     { key: 'closing_float', header: 'Closed With', render: (row) => (row.closing_float !== null ? formatCurrency(row.closing_float) : '—') },
     {

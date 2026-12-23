@@ -132,6 +132,7 @@ export const navConfig: NavItem[] = [
       { label: 'Balance Sheet', path: '/reports/balance-sheet', requiredPermission: 'reports.view' },
       { label: 'Cash Flow', path: '/reports/cash-flow', requiredPermission: 'reports.view' },
       { label: 'Shift Report', path: '/reports/shift-report', requiredPermission: 'cash-drawer-sessions.view' },
+      { label: 'Cash In / Out', path: '/reports/cash-in-out', requiredPermission: 'cash-drawer-sessions.view' },
       { label: 'Accounting Periods', path: '/accounting-periods', requiredPermission: 'accounting-periods.view' },
     ],
   },

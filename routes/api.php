@@ -395,6 +395,10 @@ Route::prefix('v1')->group(function () {
         Route::post('cash-drawer/close', [CashDrawerController::class, 'close']);
         Route::get('cash-drawer/current', [CashDrawerController::class, 'current']);
         Route::get('cash-drawer-sessions', [CashDrawerController::class, 'index']);
+        Route::get('cash-drawer/movements', [CashDrawerController::class, 'currentMovements']);
+        Route::post('cash-drawer/movements', [CashDrawerController::class, 'recordMovement']);
+        Route::get('cash-drawer/movement-accounts', [CashDrawerController::class, 'movementAccounts']);
+        Route::get('cash-drawer-movements', [CashDrawerController::class, 'movements']);
         Route::post('cash-drawer-sessions/{session}/recoveries', [CashDrawerController::class, 'recordRecovery']);
 
         Route::get('sales/held', [SaleController::class, 'held']);

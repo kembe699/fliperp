@@ -124,6 +124,7 @@ import { GeneralLedgerJournalPage } from '@/pages/accounting/GeneralLedgerJourna
 import { GeneralLedgerReportPage } from '@/pages/accounting/GeneralLedgerReportPage'
 import { CashFlowReportPage } from '@/pages/accounting/CashFlowReportPage'
 import { ShiftReportPage } from '@/pages/accounting/ShiftReportPage'
+import { CashMovementsReportPage } from '@/pages/accounting/CashMovementsReportPage'
 import { ReportsCenterLayout } from '@/pages/reports-center/ReportsCenterLayout'
 import { CenterReportPage } from '@/pages/reports-center/CenterReportPage'
 
@@ -211,6 +212,7 @@ const IMPLEMENTED_PATHS = new Set([
   '/reports/general-ledger',
   '/reports/cash-flow',
   '/reports/shift-report',
+  '/reports/cash-in-out',
   '/reports-center',
   '/settings/company',
   '/settings/branches',
@@ -385,6 +387,7 @@ function App() {
           <Route path="/reports/account-ledger" element={<Navigate to="/reports/general-ledger/by-account" replace />} />
           <Route path="/reports/cash-flow" element={<CashFlowReportPage />} />
           <Route path="/reports/shift-report" element={<ShiftReportPage />} />
+          <Route path="/reports/cash-in-out" element={<CashMovementsReportPage />} />
 
           <Route path="/profile" element={<ProfilePage />} />
 

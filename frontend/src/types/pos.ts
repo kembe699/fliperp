@@ -57,6 +57,8 @@ export interface CashDrawerSession {
   journal_entry_id: number | null
   recovered_amount: number
   outstanding_shortage: number
+  cash_in_total: number
+  cash_out_total: number
   opened_at: string
   closed_at: string | null
   status: 'open' | 'closed'
@@ -71,4 +73,29 @@ export interface CashDrawerVarianceRecovery {
   received_by: number
   journal_entry_id: number | null
   created_at: string
+}
+
+/** Cash put into ('in') or taken out of ('out') a till during a shift that isn't a sale. */
+export interface CashDrawerMovement {
+  id: number
+  branch_id: number | null
+  cash_drawer_session_id: number
+  type: 'in' | 'out'
+  amount: number
+  reason: string
+  notes: string | null
+  account_id: number
+  account_code?: string | null
+  account_name?: string | null
+  journal_entry_id: number | null
+  journal_reference?: string | null
+  recorded_by: number
+  recorded_by_name?: string | null
+  created_at: string
+}
+
+export interface CashMovementAccounts {
+  accounts: { id: number; code: string; name: string; type: string }[]
+  default_out_account_id: number | null
+  default_in_account_id: number | null
 }

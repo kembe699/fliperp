@@ -62,4 +62,9 @@ class CashDrawerSession extends TenantModel
     {
         return $this->hasMany(CashDrawerVarianceRecovery::class);
     }
+
+    public function movements(): HasMany
+    {
+        return $this->hasMany(CashDrawerMovement::class);
+    }
 }
