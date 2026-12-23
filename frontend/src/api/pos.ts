@@ -78,6 +78,8 @@ export async function fetchCurrentCashMovements(): Promise<CashDrawerMovement[]>
 export async function recordCashMovement(input: {
   type: 'in' | 'out'
   amount: number
+  /** The currency the amount was counted in; base when left out. */
+  currency_code?: string
   reason: string
   notes?: string
   account_id?: number | null

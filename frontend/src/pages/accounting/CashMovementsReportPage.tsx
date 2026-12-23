@@ -116,10 +116,17 @@ export function CashMovementsReportPage() {
       key: 'amount',
       header: 'Amount',
       render: (row) => (
-        <span className={cn('font-semibold tabular-nums', row.type === 'out' ? 'text-danger' : 'text-success')}>
-          {row.type === 'out' ? '−' : '+'}
-          {formatCurrency(row.amount)}
-        </span>
+        <div className="flex flex-col">
+          <span className={cn('font-semibold tabular-nums', row.type === 'out' ? 'text-danger' : 'text-success')}>
+            {row.type === 'out' ? '−' : '+'}
+            {formatCurrency(row.amount)}
+          </span>
+          {row.currency_code && row.foreign_amount !== null && (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {formatCurrency(row.foreign_amount, row.currency_code)} at {row.exchange_rate?.toLocaleString('en-US', { maximumFractionDigits: 6 })}
+            </span>
+          )}
+        </div>
       ),
     },
   ]

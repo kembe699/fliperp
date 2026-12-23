@@ -88,3 +88,24 @@ it('needs an open drawer to record cash in or out', function () {
     $this->postJson('/api/v1/cash-drawer/movements', ['type' => 'out', 'amount' => 10, 'reason' => 'Breakfast'])
         ->assertUnprocessable()->assertJsonValidationErrors('cash_drawer_session');
 });
+
+it('takes cash out counted in the second currency, converting at today\'s rate and posting in base', function () {
+    \App\Models\ExchangeRate::create(['company_id' => $this->company->id, 'currency_code' => 'SSP', 'rate' => 3000, 'effective_date' => now()->subDay()->toDateString()]);
+
+    $response = $this->postJson('/api/v1/cash-drawer/movements', ['type' => 'out', 'amount' => 15000, 'currency_code' => 'SSP', 'reason' => 'Transport'])
+        ->assertCreated()
+        ->assertJsonPath('data.amount', 5)
+        ->assertJsonPath('data.currency_code', 'SSP')
+        ->assertJsonPath('data.foreign_amount', 15000)
+        ->assertJsonPath('data.exchange_rate', 3000);
+
+    $entry = JournalEntry::findOrFail($response->json('data.journal_entry_id'));
+    expect(lineFor($entry, '5200'))->toBe(['debit' => 5.0, 'credit' => 0.0]);
+    expect(lineFor($entry, '1000'))->toBe(['debit' => 0.0, 'credit' => 5.0]);
+    expect($entry->description)->toContain('SSP 15,000.00 at 3000');
+    expect((float) $this->getJson('/api/v1/cash-drawer/current')->json('data.expected_closing'))->toBe(995.0);
+
+    // A currency with no rate is refused.
+    $this->postJson('/api/v1/cash-drawer/movements', ['type' => 'out', 'amount' => 10, 'currency_code' => 'KES', 'reason' => 'Water'])
+        ->assertUnprocessable()->assertJsonValidationErrors('currency_code');
+});

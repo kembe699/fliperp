@@ -81,7 +81,11 @@ export interface CashDrawerMovement {
   branch_id: number | null
   cash_drawer_session_id: number
   type: 'in' | 'out'
+  /** In the base currency (what is posted). */
   amount: number
+  currency_code: string | null
+  foreign_amount: number | null
+  exchange_rate: number | null
   reason: string
   notes: string | null
   account_id: number

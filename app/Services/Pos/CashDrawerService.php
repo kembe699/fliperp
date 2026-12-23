@@ -299,6 +299,25 @@ class CashDrawerService
 
             $type = $data['type'];
             $amount = round((float) $data['amount'], 2);
+
+            // Counted in the second currency: convert at today's rate (looked up
+            // here, never taken from the browser). Posting stays in base.
+            $foreign = null;
+            $exchange = app(\App\Services\Finance\ExchangeRateService::class);
+            $currency = strtoupper(trim((string) ($data['currency_code'] ?? '')));
+            if ($currency !== '' && $currency !== $exchange->baseCurrency($session->company_id)) {
+                $second = $exchange->secondCurrency($session->company_id, now()->toDateString());
+                if (! $second || $second['currency_code'] !== $currency) {
+                    throw ValidationException::withMessages([
+                        'currency_code' => ["There is no exchange rate set for {$currency}. Add one under Accounting > Exchange Rates."],
+                    ]);
+                }
+                $foreign = ['currency_code' => $currency, 'foreign_amount' => $amount, 'exchange_rate' => $second['rate']];
+                $amount = round($amount / $second['rate'], 2);
+                if ($amount <= 0) {
+                    throw ValidationException::withMessages(['amount' => ['That amount is too small to record.']]);
+                }
+            }
             $cashAccount = $this->resolveAccount($session->company_id, 'cash');
 
             if ($type === 'out') {
@@ -321,7 +340,8 @@ class CashDrawerService
             }
 
             $label = trim($data['reason']);
-            $description = ($type === 'out' ? 'Cash out' : 'Cash in')." from till: {$label}";
+            $description = ($type === 'out' ? 'Cash out' : 'Cash in')." from till: {$label}"
+                .($foreign ? ' ('.$foreign['currency_code'].' '.number_format($foreign['foreign_amount'], 2).' at '.rtrim(rtrim(number_format($foreign['exchange_rate'], 8, '.', ''), '0'), '.').')' : '');
             $lines = $type === 'out'
                 ? [
                     ['account_id' => (int) $accountId, 'debit' => $amount, 'credit' => 0, 'description' => $description],
@@ -348,6 +368,9 @@ class CashDrawerService
                 'cash_drawer_session_id' => $session->id,
                 'type' => $type,
                 'amount' => $amount,
+                'currency_code' => $foreign['currency_code'] ?? null,
+                'foreign_amount' => $foreign['foreign_amount'] ?? null,
+                'exchange_rate' => $foreign['exchange_rate'] ?? null,
                 'reason' => $label,
                 'notes' => $data['notes'] ?? null,
                 'account_id' => (int) $accountId,

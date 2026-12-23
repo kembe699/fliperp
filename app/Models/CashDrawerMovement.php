@@ -16,6 +16,9 @@ class CashDrawerMovement extends TenantModel
         'cash_drawer_session_id',
         'type',
         'amount',
+        'currency_code',
+        'foreign_amount',
+        'exchange_rate',
         'reason',
         'notes',
         'account_id',
@@ -27,6 +30,8 @@ class CashDrawerMovement extends TenantModel
     {
         return [
             'amount' => 'decimal:2',
+            'foreign_amount' => 'decimal:2',
+            'exchange_rate' => 'decimal:8',
         ];
     }
 

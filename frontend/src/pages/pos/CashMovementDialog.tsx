@@ -6,6 +6,8 @@ import { toast } from 'sonner'
 import { fetchCashMovementAccounts, fetchCurrentCashMovements, recordCashMovement } from '@/api/pos'
 import { getApiErrorInfo } from '@/lib/api-errors'
 import { formatCurrency } from '@/lib/currency'
+import { useAuthStore } from '@/lib/auth-store'
+import { useSecondCurrency } from '@/lib/second-currency'
 import { cn } from '@/lib/utils'
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -32,6 +34,11 @@ export function CashMovementDialog({ open, onOpenChange, expectedInDrawer }: Cas
   const [reason, setReason] = useState('')
   const [notes, setNotes] = useState('')
   const [accountId, setAccountId] = useState<string | null>(null)
+  // 'base' or 'second': which currency the cash was counted in. Posting is always in base.
+  const [currency, setCurrency] = useState<'base' | 'second'>('base')
+  const baseCode = useAuthStore((state) => state.company?.currency_code) ?? 'USD'
+  const { second } = useSecondCurrency()
+  const inSecond = currency === 'second' && !!second
 
   const { data: options } = useQuery({ queryKey: ['cash-movement-accounts'], queryFn: fetchCashMovementAccounts, enabled: open })
   const { data: movements } = useQuery({ queryKey: ['cash-drawer-movements'], queryFn: fetchCurrentCashMovements, enabled: open })
@@ -54,12 +61,19 @@ export function CashMovementDialog({ open, onOpenChange, expectedInDrawer }: Cas
       recordCashMovement({
         type,
         amount: Number(amount),
+        currency_code: inSecond ? second!.currency_code : undefined,
         reason: reason.trim(),
         notes: notes.trim() || undefined,
         account_id: accountId ? Number(accountId) : null,
       }),
     onSuccess: (movement) => {
-      toast.success(`${movement.type === 'out' ? 'Cash out' : 'Cash in'} of ${formatCurrency(movement.amount)} recorded`)
+      toast.success(
+        `${movement.type === 'out' ? 'Cash out' : 'Cash in'} of ${
+          movement.currency_code && movement.foreign_amount !== null
+            ? `${formatCurrency(movement.foreign_amount, movement.currency_code)} (${formatCurrency(movement.amount)})`
+            : formatCurrency(movement.amount)
+        } recorded`,
+      )
       reset()
       queryClient.invalidateQueries({ queryKey: ['cash-drawer-movements'] })
       queryClient.invalidateQueries({ queryKey: ['cash-drawer-current'] })
@@ -72,7 +86,10 @@ export function CashMovementDialog({ open, onOpenChange, expectedInDrawer }: Cas
     .map((account) => ({ value: String(account.id), label: `${account.code} ${account.name}` }))
 
   const amountNumber = Number(amount)
-  const canSave = amountNumber > 0 && reason.trim() !== '' && (type === 'out' || !!accountId) && !mutation.isPending
+  // What the typed amount comes to in base (posted) and in the other currency (for reference).
+  const baseAmount = inSecond ? Math.round((amountNumber / second!.rate) * 100) / 100 : amountNumber
+  const rateText = second ? `1 ${baseCode} = ${second.rate.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${second.currency_code}` : ''
+  const canSave = baseAmount > 0 && reason.trim() !== '' && (type === 'out' || !!accountId) && !mutation.isPending
   const totalIn = (movements ?? []).filter((m) => m.type === 'in').reduce((sum, m) => sum + m.amount, 0)
   const totalOut = (movements ?? []).filter((m) => m.type === 'out').reduce((sum, m) => sum + m.amount, 0)
   const reasons = type === 'out' ? OUT_REASONS : IN_REASONS
@@ -122,10 +139,47 @@ export function CashMovementDialog({ open, onOpenChange, expectedInDrawer }: Cas
           }}
         >
           <div className="space-y-1.5">
-            <Label htmlFor="cash_amount">Amount</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="cash_amount">Amount in {inSecond ? second!.currency_code : baseCode}</Label>
+              {second && (
+                <div className="flex rounded-lg border border-border p-0.5 text-xs font-medium">
+                  {(['base', 'second'] as const).map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => setCurrency(option)}
+                      className={cn(
+                        'rounded-md px-2.5 py-1 transition-colors',
+                        currency === option ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {option === 'base' ? baseCode : second.currency_code}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <Input id="cash_amount" type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} autoFocus />
+            {second && amountNumber > 0 && (
+              <div className="rounded-lg bg-muted px-3 py-2 text-xs">
+                {inSecond ? (
+                  <p className="text-foreground">
+                    {formatCurrency(amountNumber, second.currency_code)} = <span className="font-semibold">{formatCurrency(baseAmount, baseCode)}</span>{' '}
+                    <span className="text-muted-foreground">(recorded in {baseCode})</span>
+                  </p>
+                ) : (
+                  <p className="text-foreground">
+                    {formatCurrency(amountNumber, baseCode)} = <span className="font-semibold">{formatCurrency(amountNumber * second.rate, second.currency_code)}</span>
+                  </p>
+                )}
+                <p className="text-muted-foreground">Today's rate: {rateText}</p>
+              </div>
+            )}
             {type === 'out' && expectedInDrawer !== null && (
-              <p className="text-xs text-muted-foreground">About {formatCurrency(expectedInDrawer)} should be in the drawer.</p>
+              <p className="text-xs text-muted-foreground">
+                About {formatCurrency(expectedInDrawer, baseCode)}
+                {second && ` (${formatCurrency(expectedInDrawer * second.rate, second.currency_code)})`} should be in the drawer.
+              </p>
             )}
           </div>
 
@@ -191,9 +245,14 @@ export function CashMovementDialog({ open, onOpenChange, expectedInDrawer }: Cas
                       {movement.notes && ` · ${movement.notes}`}
                     </p>
                   </div>
-                  <span className={cn('shrink-0 font-semibold tabular-nums', movement.type === 'out' ? 'text-danger' : 'text-success')}>
-                    {movement.type === 'out' ? '−' : '+'}
-                    {formatCurrency(movement.amount)}
+                  <span className="flex shrink-0 flex-col items-end">
+                    <span className={cn('font-semibold tabular-nums', movement.type === 'out' ? 'text-danger' : 'text-success')}>
+                      {movement.type === 'out' ? '−' : '+'}
+                      {formatCurrency(movement.amount)}
+                    </span>
+                    {movement.currency_code && movement.foreign_amount !== null && (
+                      <span className="text-[11px] text-muted-foreground tabular-nums">{formatCurrency(movement.foreign_amount, movement.currency_code)}</span>
+                    )}
                   </span>
                 </li>
               ))}

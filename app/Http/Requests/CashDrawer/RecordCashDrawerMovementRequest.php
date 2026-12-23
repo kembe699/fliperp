@@ -18,6 +18,8 @@ class RecordCashDrawerMovementRequest extends FormRequest
             'type' => ['required', Rule::in(['in', 'out'])],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:1000000000'],
             'reason' => ['required', 'string', 'max:100'],
+            // The currency the amount was counted in; the base currency when empty.
+            'currency_code' => ['nullable', 'string', 'size:3'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'account_id' => [
                 'nullable',
